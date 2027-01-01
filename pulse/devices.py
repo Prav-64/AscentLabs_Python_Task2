@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 import ctypes
 import logging
 import os
@@ -32,7 +33,12 @@ def _complete_name(short_name, full_names):
     return best or short_name
 
 
-_DEVICE_CACHE: dict[str, tuple[dict[str, int], float]] = {}
+@dataclass
+class _DeviceState:
+    cache: dict[str, tuple[dict[str, int], float]] = field(default_factory=dict)
+
+
+_state = _DeviceState()
 
 
 def _add_unique(found, name, number):
@@ -62,7 +68,7 @@ def _add_other_outputs(found):
 
 
 def outputs(force: bool = False):
-    cached, at = _DEVICE_CACHE.get("outputs", ({}, 0.0))
+    cached, at = _state.cache.get("outputs", ({}, 0.0))
     if not force and cached and time.monotonic() - at < 3.0:
         return dict(cached)
     found: dict[str, int] = {}
@@ -73,5 +79,5 @@ def outputs(force: bool = False):
             _add_other_outputs(found)
     except (ImportError, OSError, RuntimeError, ValueError) as error:
         log.debug("output enumeration failed: %s", error)
-    _DEVICE_CACHE["outputs"] = (found, time.monotonic())
+    _state.cache["outputs"] = (found, time.monotonic())
     return dict(found)

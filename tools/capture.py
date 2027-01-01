@@ -30,8 +30,15 @@ MAIN_SCREENSHOTS = {
     "settings-theme", "settings-layout", "settings-visualizer", "equalizer", "settings", "settings-account",
     "compact", "mini",
 }
-_MASK_CACHE = {}
-_PEAK_CACHE = {}
+from dataclasses import dataclass, field
+
+@dataclass
+class _CaptureCache:
+    masks: dict = field(default_factory=dict)
+    peaks: dict = field(default_factory=dict)
+
+
+_cache = _CaptureCache()
 SHOWCASE_TRACKS = (
     "Fearless", "On & On", "Light It Up", "Mortals (Hindi)",
     "Más Y Más", "Monody (Radio Edit) (feat. Laura Brehm)", "Sky High",
@@ -204,12 +211,12 @@ def rounded(image, radius):
     from PIL import Image, ImageDraw
 
     key = (image.size, radius)
-    mask = _MASK_CACHE.get(key)
+    mask = _cache.masks.get(key)
     if mask is None:
         mask = Image.new("L", (image.width * 4, image.height * 4))
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), radius * 4, fill=255)
         mask = mask.resize(image.size, Image.LANCZOS)
-        _MASK_CACHE[key] = mask
+        _cache.masks[key] = mask
     ImageDraw.Draw(image).rounded_rectangle((0, 0, image.width - 1, image.height - 1), radius, outline=BORDER)
     image.putalpha(mask)
     return image
@@ -218,8 +225,8 @@ def rounded(image, radius):
 def peak_start(engine, song, window_s=3.5):
     """Find the most bass-and-beat-reactive window in the middle of the song (fast 8 kHz mono scan)."""
     uid = getattr(song, "uid", "") or getattr(song, "title", "")
-    if uid in _PEAK_CACHE:
-        return _PEAK_CACHE[uid]
+    if uid in _cache.peaks:
+        return _cache.peaks[uid]
     dur = float(getattr(song, "duration", 0) or engine.duration or 180.0)
     fallback = round(dur * 0.35, 1)
     try:
@@ -265,7 +272,7 @@ def peak_start(engine, song, window_s=3.5):
         scores = (csum[lo + win:hi + win] - csum[lo:hi]) / win
         best_i = lo + int(np.argmax(scores))
         pick = max(8.0, min(dur - 8.0, best_i * 0.1 - 0.4))
-        _PEAK_CACHE[uid] = pick
+        _cache.peaks[uid] = pick
         print(f"[PEAK] {song.title} -> {int(pick // 60)}:{pick % 60:04.1f} / {int(dur // 60)}:{dur % 60:02.0f}", flush=True)
         return pick
     except Exception as exc:

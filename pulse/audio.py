@@ -2,12 +2,12 @@ import logging
 import math
 import os
 import subprocess
-import tempfile
 import threading
 import time
 from functools import lru_cache
 from typing import ClassVar
 
+from pulse.buffers import Feed, PcmFile, _RingPcm
 from pulse.config import NO_WIN, PCM_RATE, RATE, ffmpeg_exe
 from pulse.util import eq_freqs
 
@@ -109,179 +109,6 @@ def _compile_eq_fir(eq_gains: tuple[float, ...]):
 RAW_INT16 = ["-f", "s16le", "-ar", str(RATE), "-ac", "2"]
 LIMITER = "alimiter=limit=0.97:attack=7:release=250:level=false"
 DITHER = "aresample=osf=s16:dither_method=triangular"
-
-class PcmFile:
-    in_ram = True
-    RAM_MAX = 64 << 20
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.file = tempfile.SpooledTemporaryFile(max_size=PcmFile.RAM_MAX)
-        self.size = 0
-
-    def __len__(self):
-        return self.size
-
-    def __getitem__(self, span: slice) -> bytes:
-        with self.lock:
-            stop = min(self.size, span.stop)
-            if self.file.closed or stop <= span.start:
-                return b""
-            self.file.seek(span.start)
-            return self.file.read(stop - span.start)
-
-    def read_into(self, start: int, buf: bytearray, length: int) -> int:
-        with self.lock:
-            stop = min(self.size, start + length)
-            if self.file.closed or stop <= start:
-                return 0
-            self.file.seek(start)
-            return self.file.readinto(memoryview(buf)[:stop - start]) or 0
-
-    def extend(self, data: bytes):
-        with self.lock:
-            if not self.file.closed:
-                self.file.seek(self.size)
-                self.file.write(data)
-                self.size += len(data)
-
-    def reset(self):
-        with self.lock:
-            self.size = 0
-            if not self.file.closed:
-                self.file.seek(0)
-                self.file.truncate(0)
-
-    def close(self):
-        with self.lock:
-            self.size = 0
-            self.file.close()
-
-
-class _RingPcm:
-    """Fixed-capacity circular PCM buffer keyed by virtual byte offset."""
-
-    def __init__(self, max_bytes: int = PCM_RATE * 6):
-        self.lock = threading.Lock()
-        self.max_bytes = max_bytes
-        self.base = 0
-        self.size = 0
-        self.closed = False
-        self.buf = bytearray(max_bytes)
-
-    def __len__(self):
-        return self.size
-
-    def _copy_out(self, start: int, stop: int, dst=None):
-        if self.closed or stop <= start or stop <= self.base:
-            return 0 if dst is not None else b""
-        start = max(start, self.base)
-        n = stop - start
-        if n <= 0:
-            return 0 if dst is not None else b""
-        cap = self.max_bytes
-        pos = start % cap
-        first = min(n, cap - pos)
-        second = n - first
-        if dst is not None:
-            dst[:first] = self.buf[pos:pos + first]
-            if second:
-                dst[first:n] = self.buf[:second]
-            return n
-        if not second:
-            return bytes(self.buf[pos:pos + first])
-        return bytes(self.buf[pos:pos + first]) + bytes(self.buf[:second])
-
-    def __getitem__(self, span: slice) -> bytes:
-        with self.lock:
-            return self._copy_out(span.start, min(self.size, span.stop))
-
-    def read_into(self, start: int, dst: bytearray, length: int) -> int:
-        with self.lock:
-            return self._copy_out(start, min(self.size, start + length), dst)
-
-    def extend(self, data: bytes):
-        n = len(data)
-        if not n:
-            return
-        with self.lock:
-            if self.closed:
-                return
-            cap = self.max_bytes
-            if n >= cap:
-                tail = data[n - cap:]
-                end_pos = (self.size + n) % cap
-                if end_pos == 0:
-                    self.buf[:] = tail
-                else:
-                    # keep bytes aligned with virtual offset % cap
-                    first = cap - end_pos
-                    self.buf[end_pos:] = tail[:first]
-                    self.buf[:end_pos] = tail[first:]
-                self.size += n
-                self.base = self.size - cap
-                return
-            pos = self.size % cap
-            first = min(n, cap - pos)
-            self.buf[pos:pos + first] = data[:first]
-            if first < n:
-                self.buf[:n - first] = data[first:]
-            self.size += n
-            if self.size > cap:
-                self.base = self.size - cap
-
-    def reset(self):
-        with self.lock:
-            self.base = self.size = 0
-
-    def close(self):
-        with self.lock:
-            self.closed = True
-            self.base = self.size = 0
-            self.buf = bytearray()
-
-
-class Feed:
-    def __init__(self, data=b"", meta=None, done=False, local_path=""):
-        self.lock = threading.Lock()
-        self.data = bytearray(data)
-        self.local_path = local_path
-        self.meta = meta or {}
-        self.done = done
-        self.error = ""
-        self.version = 0
-        self.background = False
-        self.from_cache = False
-        self.cancel = threading.Event()
-
-    def append(self, chunk: bytes):
-        if chunk:
-            with self.lock:
-                self.data.extend(chunk)
-
-    def restart(self):
-        with self.lock:
-            self.data.clear()
-            self.version += 1
-
-    def clear_data(self):
-        with self.lock:
-            self.data.clear()
-
-    def read_since(self, offset: int, expected_version: int, limit: int = 32768) -> tuple[bytes, int, bool, str]:
-        with self.lock:
-            if self.version != expected_version:
-                return b"", self.version, self.done, self.error
-            chunk = bytes(self.data[offset:offset + limit])
-            return chunk, self.version, self.done, self.error
-
-    def size(self) -> int:
-        with self.lock:
-            return len(self.data)
-
-    def snapshot_bytes(self) -> bytes:
-        with self.lock:
-            return bytes(self.data)
 
 
 def write_all(pipe, data, stop_event):
