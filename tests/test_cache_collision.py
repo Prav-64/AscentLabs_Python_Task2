@@ -66,11 +66,13 @@ class TestCacheCollision(unittest.TestCase):
         saved = []
 
         class _Feed:
-            from_cache = True
-            meta = {"uid": "Still Breathing|DVRST", "video_id": "g0dwpmeH0N0", "artist": "DVRST", "duration": 194.0}
+            def __init__(self):
+                self.from_cache = True
+                self.meta = {"uid": "Still Breathing|DVRST", "video_id": "g0dwpmeH0N0", "artist": "DVRST", "duration": 194.0}
 
         class _Dec:
-            feed = _Feed()
+            def __init__(self):
+                self.feed = _Feed()
 
         class _Fake(Playback):
             def __init__(self):

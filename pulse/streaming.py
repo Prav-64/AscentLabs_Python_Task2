@@ -4,6 +4,7 @@ import os
 import tempfile
 import threading
 import time
+from functools import lru_cache
 from typing import Any, cast
 from urllib.error import HTTPError
 
@@ -16,16 +17,12 @@ from pulse.online import Online
 from pulse.util import YtdlpLogger, safe_urlopen, track_hash
 from pulse.util import ERRORS
 
-_ytdlp_cache = None
 
-
+@lru_cache(maxsize=1)
 def _ytdlp():
-    global _ytdlp_cache
-    if _ytdlp_cache is None:
-        import yt_dlp
-        from yt_dlp.utils import DownloadError, YoutubeDLError
-        _ytdlp_cache = (yt_dlp, DownloadError, YoutubeDLError)
-    return _ytdlp_cache
+    import yt_dlp
+    from yt_dlp.utils import DownloadError, YoutubeDLError
+    return (yt_dlp, DownloadError, YoutubeDLError)
 
 class Streaming(Online):
     def _ydl_options(self, ext_args) -> dict:
@@ -275,24 +272,25 @@ class Streaming(Online):
 
     def _grab(self, target: str, ext_args, feed: Feed, signed_in: bool = False):
         _, DownloadError, _ = _ytdlp()
-        offset = [0]
+        offset = 0
 
         def hook(d):
+            nonlocal offset
             if feed.cancel.is_set():
                 raise DownloadError("Cancelled")
             path = d.get("tmpfilename") or d.get("filename")
             if d.get("status") != "downloading" or not path or not os.path.isfile(path):
                 return
             size = os.path.getsize(path)
-            if size < offset[0]:
+            if size < offset:
                 feed.restart()
-                offset[0] = 0
+                offset = 0
             with open(path, "rb") as f:
-                f.seek(offset[0])
+                f.seek(offset)
                 chunk = f.read()
                 if chunk:
                     feed.append(chunk)
-                    offset[0] += len(chunk)
+                    offset += len(chunk)
                     self.net_bytes += len(chunk)
 
         with tempfile.TemporaryDirectory(prefix="pulse_", ignore_cleanup_errors=True) as tmp:
@@ -307,15 +305,15 @@ class Streaming(Online):
                 raise DownloadError("Missing audio file")
             final_path = max(files, key=os.path.getsize)
             size = os.path.getsize(final_path)
-            if size < offset[0]:
+            if size < offset:
                 feed.restart()
-                offset[0] = 0
+                offset = 0
             with open(final_path, "rb") as f:
-                f.seek(offset[0])
+                f.seek(offset)
                 extra = f.read()
                 if extra:
                     feed.append(extra)
-                    offset[0] += len(extra)
+                    offset += len(extra)
                     self.net_bytes += len(extra)
 
     def _other_uploads(self, query: str, track: Track) -> list[str]:

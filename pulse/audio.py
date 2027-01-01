@@ -5,16 +5,14 @@ import subprocess
 import tempfile
 import threading
 import time
+from functools import lru_cache
+from typing import ClassVar
 
 from pulse.config import NO_WIN, PCM_RATE, RATE, ffmpeg_exe
 from pulse.util import eq_freqs
 
-from typing import ClassVar
-
 log = logging.getLogger(__name__)
 
-_np = None
-_pylibrb = False
 _EQ_LOCK = threading.RLock()
 _EQ_FFT = 4096
 _EQ_HOP = 2048
@@ -22,23 +20,19 @@ _EQ_TAPS = 2047
 _EQ_HALF = _EQ_TAPS // 2
 
 
+@lru_cache(maxsize=1)
 def _numpy():
-    global _np
-    if _np is None:
-        import numpy as np
-        _np = np
-    return _np
+    import numpy as np
+    return np
 
 
+@lru_cache(maxsize=1)
 def _librb():
-    global _pylibrb
-    if _pylibrb is False:
-        try:
-            import pylibrb
-            _pylibrb = pylibrb
-        except ImportError:
-            _pylibrb = None
-    return _pylibrb
+    try:
+        import pylibrb
+        return pylibrb
+    except ImportError:
+        return None
 
 
 def _biquad_mag(w, kind, freq, gain_db, bw=1.0):

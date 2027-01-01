@@ -5,10 +5,11 @@ import subprocess
 
 
 def _linux_adapters():
-    if shutil.which("nvidia-smi"):
+    exe = shutil.which("nvidia-smi")
+    if exe:
         try:
             out = subprocess.check_output(
-                ["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                [exe, "--query-gpu=name", "--format=csv,noheader"],
                 text=True, timeout=3, stderr=subprocess.DEVNULL,
             )
             return [(i, ln.strip()) for i, ln in enumerate(out.splitlines()) if ln.strip()]

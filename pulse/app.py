@@ -32,12 +32,14 @@ class WindowFilter(QObject):
 
 
 def choose_graphics(windows, found):
-    mode = read_json(PREFS_PATH, {}).get("render")
+    prefs = read_json(PREFS_PATH, {})
+    mode = prefs.get("render")
     if mode in (NO_ACCELERATION, OLD_NO_ACCELERATION, "Software"):
         QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.Software)
         return NO_ACCELERATION
+    gpu_pref = prefs.get("gpu")
     for index, name in found:
-        if name == read_json(PREFS_PATH, {}).get("gpu"):
+        if name == gpu_pref:
             os.environ["QT_D3D_ADAPTER_INDEX"] = str(index)
             print(f"[GPU] adapter {index}: {name}")
     if windows:
@@ -46,15 +48,25 @@ def choose_graphics(windows, found):
 
 
 def count_frames(app, root):
-    frames, ticks = [0], [0]
-    root.frameSwapped.connect(lambda: frames.__setitem__(0, frames[0] + 1))
-    root.tick.connect(lambda: ticks.__setitem__(0, ticks[0] + 1))
+    frames = ticks = 0
+
+    def on_frame():
+        nonlocal frames
+        frames += 1
+
+    def on_tick():
+        nonlocal ticks
+        ticks += 1
+
+    root.frameSwapped.connect(on_frame)
+    root.tick.connect(on_tick)
     meter = QTimer(app)
     meter.setInterval(2000)
 
     def report():
-        print(f"[Frame] drawn {frames[0] / 2:.0f}/s, clock {ticks[0] / 2:.0f}/s, screen {root.screen().refreshRate():.0f} Hz", flush=True)
-        frames[0] = ticks[0] = 0
+        nonlocal frames, ticks
+        print(f"[Frame] drawn {frames / 2:.0f}/s, clock {ticks / 2:.0f}/s, screen {root.screen().refreshRate():.0f} Hz", flush=True)
+        frames = ticks = 0
 
     meter.timeout.connect(report)
     meter.start()
@@ -87,7 +99,7 @@ def run(restart_code):
     view.load(QUrl.fromLocalFile(MAIN))
     if not view.rootObjects():
         engine.shutdown()
-        sys.exit("Interface failed to load, see the message above")
+        raise RuntimeError("Interface failed to load, see the message above")
     print(f"[Start] player {ready - started:.1f}s, window {time.perf_counter() - ready:.1f}s", flush=True)
     root = view.rootObjects()[0]
     gc.freeze()

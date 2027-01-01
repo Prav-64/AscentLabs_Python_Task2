@@ -145,14 +145,14 @@ def _stage_mortals_showcase(copy):
     os.makedirs(cache_dir, exist_ok=True)
     uid = "Mortals (Hindi)|Warriyo, Zeus X Crona, Panther"
     uid_h = hashlib.blake2b(uid.encode("utf-8"), digest_size=8).hexdigest()
-    txt_h = hashlib.sha1(plain.encode("utf-8", errors="ignore")).hexdigest()[:12]
+    txt_h = hashlib.sha1(plain.encode("utf-8", errors="ignore"), usedforsecurity=False).hexdigest()[:12]
     # Also compute exact pulse.util.track_hash so the cache filename matches load_cached() identically.
     try:
         sys.path.insert(0, ROOT)
         from pulse.util import track_hash
         uid_h = track_hash(uid)
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[capture] using fallback hash for {uid}: {exc}")
     with open(os.path.join(cache_dir, f"{uid_h}.{txt_h}.asr.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
 

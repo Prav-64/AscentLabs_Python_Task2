@@ -1,10 +1,10 @@
 import ctypes
+import logging
 import os
 import socket
 import subprocess
 import threading
 import time
-import traceback
 from dataclasses import asdict
 from urllib.parse import parse_qs, urlparse
 
@@ -23,6 +23,8 @@ from pulse.stats import Stats
 from pulse.sync import Sync
 from pulse.util import has_artist, resample_curve, is_explicit_item, parse_duration, track_hash, write_json
 from pulse.util import ERRORS
+
+log = logging.getLogger(__name__)
 
 class Engine(Playback):
     eq_changed = None
@@ -512,7 +514,7 @@ class Engine(Playback):
             try:
                 step()
             except Exception:
-                traceback.print_exc()
+                log.exception("shutdown step failed")
 
     @staticmethod
     def lists() -> dict:

@@ -778,7 +778,14 @@ def run(links=(), list_name: str = "", play: bool = False):
     saved = None
     termios_mod = None
     if sys.platform == "win32":
-        os.system("")
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32")
+        handle = kernel.GetStdHandle(-11)
+        mode = wintypes.DWORD()
+        if handle and kernel.GetConsoleMode(handle, ctypes.byref(mode)):
+            kernel.SetConsoleMode(handle, mode.value | 0x0004)
     else:
         import termios as termios_mod
         import tty

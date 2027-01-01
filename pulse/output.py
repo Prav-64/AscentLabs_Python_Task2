@@ -1,4 +1,5 @@
 from collections import deque
+from functools import lru_cache
 import logging
 import ctypes
 import os
@@ -11,15 +12,12 @@ from pulse.audio import Stretch
 from pulse.config import GRACE, PCM_RATE, RATE
 
 _INFINITE = 0xFFFFFFFF
-_np = None
 
 
+@lru_cache(maxsize=1)
 def _numpy():
-    global _np
-    if _np is None:
-        import numpy as np
-        _np = np
-    return _np
+    import numpy as np
+    return np
 
 log = logging.getLogger(__name__)
 

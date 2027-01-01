@@ -1,21 +1,19 @@
 import os
+from functools import lru_cache
 
 _SHELL_OVERLAYS = ("XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "TaskListThumbnailWnd")
-_win_probe = None
 
 
+@lru_cache(maxsize=1)
 def _get_probe():
-    global _win_probe
-    if _win_probe is None:
-        import ctypes
-        from ctypes import wintypes
+    import ctypes
+    from ctypes import wintypes
 
-        u = ctypes.WinDLL("user32")
-        u.WindowFromPoint.argtypes, u.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
-        u.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
-        u.GetForegroundWindow.restype = wintypes.HWND
-        _win_probe = (ctypes, wintypes, u, ctypes.create_unicode_buffer(64))
-    return _win_probe
+    u = ctypes.WinDLL("user32")
+    u.WindowFromPoint.argtypes, u.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
+    u.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+    u.GetForegroundWindow.restype = wintypes.HWND
+    return (ctypes, wintypes, u, ctypes.create_unicode_buffer(64))
 
 
 def window_in_view(window) -> bool:

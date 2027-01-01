@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 from ctypes import wintypes
+from functools import lru_cache
 from typing import Any
 
 from PySide6.QtCore import qVersion
@@ -13,11 +14,21 @@ from PySide6.QtQuick import QQuickWindow
 from pulse.audio import Stretch
 from pulse.util import fmt_bytes
 
-_win_mem: tuple[Any, Any, Any, Any] | None = None
+
+@lru_cache(maxsize=1)
+def _win_mem_api() -> tuple[Any, Any, Any, Any]:
+    class PMC(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [
+            (f"m{i}", ctypes.c_size_t) for i in range(10)
+        ] + [("shared", ctypes.c_ulonglong)]
+
+    k = ctypes.WinDLL("kernel32")
+    k.GetCurrentProcess.restype = wintypes.HANDLE
+    k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    return (k, k.GetCurrentProcess(), PMC, PMC(cb=ctypes.sizeof(PMC)))
 
 
 def process_ram_text() -> str:
-    global _win_mem
     if sys.platform != "win32":
         try:
             with open("/proc/self/statm", encoding="ascii") as f:
@@ -32,17 +43,7 @@ def process_ram_text() -> str:
             return f"{mb:.0f} MB"
         except (ImportError, OSError):
             return "n/a"
-    if _win_mem is None:
-        class PMC(ctypes.Structure):
-            _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [
-                (f"m{i}", ctypes.c_size_t) for i in range(10)
-            ] + [("shared", ctypes.c_ulonglong)]
-
-        k = ctypes.WinDLL("kernel32")
-        k.GetCurrentProcess.restype = wintypes.HANDLE
-        k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
-        _win_mem = (k, k.GetCurrentProcess(), PMC, PMC(cb=ctypes.sizeof(PMC)))
-    k, me, pmc_cls, c = _win_mem
+    k, me, pmc_cls, c = _win_mem_api()
     c.cb = ctypes.sizeof(pmc_cls)
     if k.K32GetProcessMemoryInfo(me, ctypes.byref(c), c.cb):
         return f"{c.m9 / 1048576:.0f} MB"
@@ -85,8 +86,12 @@ def memory_totals() -> tuple[str, str]:
         pass
     if sys.platform == "darwin":
         try:
-            total = int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True).strip())
-            vm = subprocess.check_output(["vm_stat"], text=True)
+            sysctl = shutil.which("sysctl")
+            vm_stat = shutil.which("vm_stat")
+            if not sysctl or not vm_stat:
+                return "n/a", ""
+            total = int(subprocess.check_output([sysctl, "-n", "hw.memsize"], text=True, timeout=3).strip())
+            vm = subprocess.check_output([vm_stat], text=True, timeout=3)
             page_size = 4096
             pages = 0
             for line in vm.splitlines():

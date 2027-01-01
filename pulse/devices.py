@@ -1,5 +1,9 @@
 import ctypes
+import logging
 import os
+import time
+
+log = logging.getLogger(__name__)
 
 
 class _Caps(ctypes.Structure):
@@ -15,8 +19,8 @@ def _full_names():
         for device in sounddevice.query_devices():
             if device["max_output_channels"] > 0:
                 names.append(device["name"])
-    except Exception as error:
-        print(f"[Audio] {error}")
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        log.debug("sounddevice query failed: %s", error)
     return names
 
 
@@ -28,7 +32,7 @@ def _complete_name(short_name, full_names):
     return best or short_name
 
 
-_cache: tuple[dict[str, int], float] = ({}, 0.0)
+_DEVICE_CACHE: dict[str, tuple[dict[str, int], float]] = {}
 
 
 def _add_unique(found, name, number):
@@ -58,9 +62,7 @@ def _add_other_outputs(found):
 
 
 def outputs(force: bool = False):
-    import time
-    global _cache
-    cached, at = _cache
+    cached, at = _DEVICE_CACHE.get("outputs", ({}, 0.0))
     if not force and cached and time.monotonic() - at < 3.0:
         return dict(cached)
     found: dict[str, int] = {}
@@ -69,7 +71,7 @@ def outputs(force: bool = False):
             _add_windows_outputs(found)
         else:
             _add_other_outputs(found)
-    except Exception as error:
-        print(f"[Audio] {error}")
-    _cache = (found, time.monotonic())
+    except (ImportError, OSError, RuntimeError, ValueError) as error:
+        log.debug("output enumeration failed: %s", error)
+    _DEVICE_CACHE["outputs"] = (found, time.monotonic())
     return dict(found)
