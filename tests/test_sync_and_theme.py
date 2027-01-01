@@ -4,7 +4,7 @@ import socket
 import subprocess
 import unittest
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from pulse.audio import _stop_proc
 from pulse.library import Track
@@ -15,9 +15,35 @@ from pulse.util import track_hash
 from pulse.win_view import window_in_view
 
 
+class _Spy:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+
+
 def _fake_engine(playlist=None):
-    cache = SimpleNamespace(changes=0, level="Data Saver", disk=False, remote=None, has_audio=lambda u, v: False, _touched=MagicMock())
-    player = SimpleNamespace(paused=False, started=True, waiting=False, gen=1, buffering=lambda: False, reload_dsp=MagicMock())
+    cache = SimpleNamespace(
+        changes=0, level="Data Saver", disk=False, remote=None,
+        has_audio=lambda u, v: False, _touched=_Spy(),
+    )
+    player = SimpleNamespace(
+        paused=False, started=True, waiting=False, gen=1,
+        buffering=lambda: False, reload_dsp=_Spy(),
+    )
+    spies = {
+        "save_prefs": _Spy(), "save_playlist": _Spy(), "save_explicit_map": _Spy(),
+        "set_volume": _Spy(), "play_song": _Spy(), "toggle_play": _Spy(),
+        "play_next": _Spy(), "play_prev": _Spy(), "stop": _Spy(), "seek_to": _Spy(),
+        "set_resume": _Spy(), "set_speed": _Spy(), "cycle_repeat": _Spy(),
+        "toggle_auto": _Spy(), "reorder": _Spy(), "move_track": _Spy(),
+        "move_to": _Spy(), "remove_song": _Spy(), "add_song": _Spy(),
+        "commit_track": _Spy(), "queue_next": _Spy(), "import_yt": _Spy(),
+        "playlist_op": _Spy(), "open_list": _Spy(), "set_cache_level": _Spy(),
+        "set_cache_option": _Spy(), "clear_cache": _Spy(), "refresh_audio": _Spy(),
+        "repair_current": _Spy(),
+    }
     e = SimpleNamespace(
         playlist=list(playlist or []),
         current_index=0 if playlist else -1,
@@ -38,43 +64,51 @@ def _fake_engine(playlist=None):
         player=player,
         eq_changed=None,
         elapsed=lambda: 25.0,
-        pref=lambda k: e.prefs.get(k, False),
-        save_prefs=MagicMock(),
-        save_playlist=MagicMock(),
-        save_explicit_map=MagicMock(),
-        set_volume=MagicMock(),
-        play_song=MagicMock(),
-        toggle_play=MagicMock(),
-        play_next=MagicMock(),
-        play_prev=MagicMock(),
-        stop=MagicMock(),
-        seek_to=MagicMock(),
-        set_resume=MagicMock(),
-        set_speed=MagicMock(),
-        cycle_repeat=MagicMock(),
-        toggle_auto=MagicMock(),
-        reorder=MagicMock(),
-        move_track=MagicMock(),
-        move_to=MagicMock(),
-        remove_song=MagicMock(),
-        add_song=MagicMock(),
-        commit_track=MagicMock(),
-        queue_next=MagicMock(),
-        import_yt=MagicMock(),
-        playlist_op=MagicMock(),
-        open_list=MagicMock(),
-        set_cache_level=MagicMock(),
-        set_cache_option=MagicMock(),
-        clear_cache=MagicMock(),
-        refresh_audio=MagicMock(),
-        repair_current=MagicMock(),
+        **spies,
     )
+    e.pref = lambda k: e.prefs.get(k, False)
     return e
 
 
 def _make_sync(engine):
     with patch.object(Sync, "_connect", lambda self: None), patch("pulse.sync._token", return_value="tok123"):
         return Sync(engine)
+
+
+class _FakePipe:
+    def __init__(self, fail=False):
+        self.closed = False
+        self.fail = fail
+
+    def close(self):
+        self.closed = True
+        if self.fail:
+            raise OSError("already closed")
+
+
+class _FakeProc:
+    def __init__(self):
+        self.stdin = _FakePipe()
+        self.stdout = _FakePipe(fail=True)
+        self.killed = False
+
+    def kill(self):
+        self.killed = True
+
+    def wait(self, timeout=None):
+        raise subprocess.TimeoutExpired("ffmpeg", timeout or 0)
+
+
+class _FakePeer:
+    def __init__(self):
+        self.ready = False
+        self.closed = False
+
+    def close(self):
+        self.closed = True
+
+    def send(self, _msg):
+        pass
 
 
 class TestSyncProtocol(unittest.TestCase):
@@ -91,7 +125,7 @@ class TestSyncProtocol(unittest.TestCase):
 
         follower_e = _fake_engine()
         follower = _make_sync(follower_e)
-        follower.leader = MagicMock()
+        follower.leader = _FakePeer()
         snap_with_tracks = {**snap, "tracks": [{"title": "Sky", "artist": "DVRST", "video_id": "abc12345678", "duration": 180.0}]}
         follower._apply(snap_with_tracks)
 
@@ -112,23 +146,23 @@ class TestSyncProtocol(unittest.TestCase):
     def test_serve_auth_and_command_allowlist(self):
         e = _fake_engine()
         s = _make_sync(e)
-        bad_peer = SimpleNamespace(ready=False, close=MagicMock())
+        bad_peer = _FakePeer()
         s.peers.append(bad_peer)
         s._serve(bad_peer, {"hello": "wrong"})
         self.assertNotIn(bad_peer, s.peers)
-        bad_peer.close.assert_called_once()
+        self.assertTrue(bad_peer.closed)
 
-        good_peer = SimpleNamespace(ready=False, close=MagicMock())
+        good_peer = _FakePeer()
         s.peers.append(good_peer)
         s._serve(good_peer, {"hello": "tok123"})
         self.assertTrue(good_peer.ready)
 
         s._serve(good_peer, {"cmd": "seek_to", "args": [42.0], "kwargs": {}})
-        s.original["seek_to"].assert_called_once_with(42.0)
+        self.assertEqual(s.original["seek_to"].calls, [((42.0,), {})])
 
-        e.bogus = MagicMock()
+        e.bogus = _Spy()
         s._serve(good_peer, {"cmd": "bogus", "args": [], "kwargs": {}})
-        e.bogus.assert_not_called()
+        self.assertEqual(e.bogus.calls, [])
 
     def test_peer_rejects_oversized_and_non_dict(self):
         a, b = socket.socketpair()
@@ -173,14 +207,11 @@ class TestThemeAndHelpers(unittest.TestCase):
             self.assertTrue(window_in_view(SimpleNamespace()))
 
         _stop_proc(None)
-        proc = MagicMock(spec=subprocess.Popen)
-        proc.stdin = MagicMock()
-        proc.stdout = MagicMock()
-        proc.stdout.close.side_effect = OSError("already closed")
-        proc.wait.side_effect = subprocess.TimeoutExpired("ffmpeg", 2)
+        proc = _FakeProc()
         _stop_proc(proc, wait_timeout=0.01)
-        proc.kill.assert_called_once()
-        proc.stdin.close.assert_called_once()
+        self.assertTrue(proc.killed)
+        self.assertTrue(proc.stdin.closed)
+        self.assertTrue(proc.stdout.closed)
 
     def test_track_model_crud(self):
         model = TrackModel()
