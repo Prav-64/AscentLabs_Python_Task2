@@ -299,6 +299,36 @@ def write_all(pipe, data, stop_event):
         remaining = remaining[written:]
 
 
+def _stop_proc(proc: subprocess.Popen | None, wait_timeout: float = 2.0) -> None:
+    if not proc:
+        return
+    try:
+        proc.kill()
+    except OSError:
+        log.debug("ignored", exc_info=True)
+    for pipe in (proc.stdin, proc.stdout):
+        if pipe:
+            try:
+                pipe.close()
+            except OSError:
+                log.debug("ignored", exc_info=True)
+    try:
+        proc.wait(timeout=wait_timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        log.debug("ignored", exc_info=True)
+
+
+def _close_decoder(owner) -> None:
+    owner.stop.set()
+    with owner._cond:
+        owner._cond.notify_all()
+    with owner._proc_lock:
+        proc = owner.proc
+        owner.proc = None
+    _stop_proc(proc)
+    owner.pcm.close()
+
+
 class Decoder:
     def __init__(self, feed, key=""):
         self.feed = feed
@@ -323,28 +353,7 @@ class Decoder:
         return len(self.pcm) / PCM_RATE
 
     def close(self):
-        self.stop.set()
-        with self._cond:
-            self._cond.notify_all()
-        with self._proc_lock:
-            proc = self.proc
-            self.proc = None
-        if proc:
-            try:
-                proc.kill()
-            except OSError:
-                log.debug("ignored", exc_info=True)
-            for pipe in (proc.stdin, proc.stdout):
-                if pipe:
-                    try:
-                        pipe.close()
-                    except OSError:
-                        log.debug("ignored", exc_info=True)
-            try:
-                proc.wait(timeout=2)
-            except (OSError, subprocess.TimeoutExpired):
-                log.debug("ignored", exc_info=True)
-        self.pcm.close()
+        _close_decoder(self)
 
     @staticmethod
     def _command(source):
@@ -541,28 +550,7 @@ class Stretch:
         return filters
 
     def close(self):
-        self.stop.set()
-        with self._cond:
-            self._cond.notify_all()
-        with self._proc_lock:
-            proc = self.proc
-            self.proc = None
-        if proc:
-            try:
-                proc.kill()
-            except OSError:
-                log.debug("ignored", exc_info=True)
-            for pipe in (proc.stdin, proc.stdout):
-                if pipe:
-                    try:
-                        pipe.close()
-                    except OSError:
-                        log.debug("ignored", exc_info=True)
-            try:
-                proc.wait(timeout=2)
-            except (OSError, subprocess.TimeoutExpired):
-                log.debug("ignored", exc_info=True)
-        self.pcm.close()
+        _close_decoder(self)
 
     def _wait_room(self):
         # Keep <= 3s buffered ahead of playback read cursor inside the compact _RingPcm
