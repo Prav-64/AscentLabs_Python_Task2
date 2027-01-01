@@ -12,7 +12,7 @@ from pulse.audio import Stretch
 from pulse.config import GRACE, PCM_RATE, RATE
 from pulse.winmm import (
     _CALLBACK_EVENT, _INFINITE, _MMTIME, _TIME_BYTES, _TIME_MS, _TIME_SAMPLES,
-    _WAVEFORMATEX, _WAVEHDR, _WAVE_MAPPER, _WHDR_DONE, _WM_BUF, _WM_SLOTS, _bind_winmm,
+    _WAVEFORMATEX, _WAVEHDR, _WAVE_MAPPER, _WHDR_DONE, _WM_BUF, _WM_SLOTS, _bind_winmm, scale_pcm,
 )
 
 
@@ -158,41 +158,7 @@ class Player:
         return 10 ** (2 * (self.volume - 1)) if self.volume > 0 else 0.0
 
     def _scaled(self, chunk, n: int | None = None):
-        start, target = self._level, self._gain()
-        self._level = target
-        if start is None:
-            start = target
-        length = len(chunk) if n is None else n
-        if start == target == 1.0:
-            return chunk
-        if start == target == 0.0:
-            return self._zero_buf[:length] if length <= _WM_BUF else bytes(length)
-        np = _numpy()
-        view = memoryview(chunk)[:length]
-        samples = np.frombuffer(view, np.int16)
-        count = len(samples)
-        if not count:
-            return b""
-        if self._float_scratch is None or len(self._float_scratch) < count:
-            cap = max(count, _WM_BUF // 2)
-            self._float_scratch = np.empty(cap, dtype=np.float32)
-            self._int16_scratch = np.empty(cap, dtype=np.int16)
-            self._ramp_scratch = np.empty(cap, dtype=np.float32)
-        fbuf = self._float_scratch[:count]
-        ibuf = self._int16_scratch[:count]
-        np.copyto(fbuf, samples, casting="unsafe")
-        if start == target:
-            np.multiply(fbuf, target, out=fbuf)
-        else:
-            frames = count // 2
-            rbuf = self._ramp_scratch[:frames * 2].reshape(frames, 2)
-            ramp = np.linspace(start, target, frames, dtype=np.float32)
-            rbuf[:, 0] = ramp
-            rbuf[:, 1] = ramp
-            np.multiply(fbuf, self._ramp_scratch[:count], out=fbuf)
-        np.clip(fbuf, -32768.0, 32767.0, out=fbuf)
-        np.copyto(ibuf, fbuf, casting="unsafe")
-        return memoryview(ibuf).tobytes()
+        return scale_pcm(self, chunk, n, _numpy())
 
     def _drop_streams(self):
         for st in (self.stream, self.pending):

@@ -2,14 +2,15 @@
 import os
 import subprocess
 import threading
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from pulse.library import (
-    FAVOURITES, Track, add_list, clean_tracks, free_name, put_lists, read_lists, rename_list, save_tracks,
+    FAVOURITES, Track, add_list, clean_tracks, free_name, put_lists, read_lists, rename_list, save_tracks, shuffle_tracks,
 )
 from pulse.links import SPOTIFY_HOST, is_youtube_list, normalize_link, share_url, spotify_title, tracks_from_info
 from pulse.localfiles import AUDIO_TYPES, copy_audio, location_of, read_playlist, safe_name, track_from_file, write_m3u, write_titles
-from pulse.util import ERRORS, track_hash, write_json
+from pulse.util import ERRORS, has_artist, track_hash, write_json
 
 
 class EngineListsMixin:
@@ -31,7 +32,6 @@ class EngineListsMixin:
         root: Any
 
         def stop(self) -> None: ...
-        def _free_radio_cache(self) -> int: ...
         def save_playlist(self) -> None: ...
         def save_prefs(self, force: bool = False) -> None: ...
         def fetch_cover(self, uid: str, thumb: str) -> None: ...
@@ -44,6 +44,87 @@ class EngineListsMixin:
         def add_song(self, query: str) -> None: ...
         def current(self) -> Track | None: ...
         def play_song(self, idx: int, at: float = 0.0, paused: bool = False, step: int = 1) -> None: ...
+        def track_from(self, item: dict) -> Track: ...
+        cache: Any
+
+    def _saved_track_hashes(self) -> set[str]:
+        hashes: set[str] = set()
+        for songs in self.lists().values():
+            for item in songs:
+                uid = item.get("uid") or Track(item.get("title", ""), item.get("artist", "")).uid
+                hashes.add(track_hash(uid))
+        return hashes
+
+    def _free_radio_cache(self) -> int:
+        if not self.radio_artist or self._radio_saved or not hasattr(self, "cache"):
+            return 0
+        protected = self._radio_preexisting | self._saved_track_hashes()
+        freed = 0
+        for song in self.playlist:
+            k = track_hash(song.uid)
+            if k in protected:
+                continue
+            self.cache.forget(song.uid, song.thumb)
+            freed += 1
+        return freed
+
+    def start_artist_radio(self, name: str, items: list[dict]):
+        wanted = name.strip()
+        strict = [self.track_from(it) for it in items if has_artist(it.get("artist", ""), wanted)]
+        if not strict:
+            self.notify(f"No songs found featuring {wanted}.")
+            return
+        if not self.radio_artist:
+            self._store_list()
+            self._before_radio = (self.prefs.get("list_name", "My queue"), list(self.playlist), self.current_index, self.shuffled, self._unshuffled)
+            if hasattr(self, "cache"):
+                with self.cache.lock:
+                    self._radio_preexisting = set(self.cache.audio_keys) | set(self.cache.disk_index) | set(self.cache.ram)
+        elif not self._radio_saved:
+            self._free_radio_cache()
+        shuffle_tracks(strict)
+        self.radio_artist = wanted
+        self._radio_saved = False
+        self.shuffled = False
+        self._unshuffled = None
+        self.playlist = strict
+        self.current_index = 0
+        self.resume = 0.0
+        self.list_ver += 1
+        for song in self.playlist[:8]:
+            self.fetch_cover(song.uid, song.thumb)
+        self.play_song(0)
+        self.notify(f"Started {wanted} radio ({len(strict)} songs)")
+
+    def save_artist_radio(self, name: str = "") -> str:
+        if not self.radio_artist:
+            return ""
+        wanted = name.strip() or f"{self.radio_artist} Radio"
+        saved_name = add_list(wanted, [asdict(t) for t in self.playlist])
+        self._radio_saved = True
+        self.list_ver += 1
+        self.notify(f"Saved '{saved_name}' ({len(self.playlist)} songs)")
+        return saved_name
+
+    def stop_artist_radio(self):
+        if not self.radio_artist or not self._before_radio:
+            return
+        self.stop()
+        freed = self._free_radio_cache()
+        name, tracks, idx, shuffled, unshuffled = self._before_radio
+        self.radio_artist = ""
+        self._before_radio = None
+        self._radio_preexisting = set()
+        self._radio_saved = False
+        self.prefs["list_name"] = name
+        self.playlist = tracks
+        self.current_index = max(-1, min(idx, len(tracks) - 1))
+        self.shuffled = shuffled
+        self._unshuffled = unshuffled
+        self.resume = 0.0
+        self.list_ver += 1
+        note = f" · freed {freed} cached song{'s' if freed != 1 else ''}" if freed else ""
+        self.notify(f"Back to '{name}'{note}")
 
     @staticmethod
     def lists() -> dict:

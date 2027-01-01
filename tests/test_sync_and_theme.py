@@ -6,7 +6,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from pulse.audio import _stop_proc
+from pulse.buffers import stop_proc as _stop_proc
 from pulse.library import Track
 from pulse.sync import MAX_LINE_BYTES, Peer, Sync
 from pulse.theme import blend, build_theme, extract_seed_color, fallback_seed, hex_colorref, hex_rgba, hsv_hex, theme_palette

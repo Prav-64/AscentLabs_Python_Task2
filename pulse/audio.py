@@ -8,7 +8,7 @@ import time
 from functools import lru_cache
 from typing import ClassVar
 
-from pulse.buffers import Feed as Feed, PcmFile, _RingPcm
+from pulse.buffers import Feed as Feed, PcmFile, _RingPcm, close_decoder as _close_decoder, write_all
 from pulse.config import NO_WIN, PCM_RATE, RATE, ffmpeg_exe
 from pulse.eq_fir import _EQ_FFT, _EQ_HALF, _EQ_HOP, compile_eq_fir
 from pulse.util import eq_freqs
@@ -39,45 +39,6 @@ def _compile_eq_fir(eq_gains: tuple[float, ...]):
 RAW_INT16 = ["-f", "s16le", "-ar", str(RATE), "-ac", "2"]
 LIMITER = "alimiter=limit=0.97:attack=7:release=250:level=false"
 DITHER = "aresample=osf=s16:dither_method=triangular"
-
-
-def write_all(pipe, data, stop_event):
-    remaining = memoryview(data)
-    while remaining and not stop_event.is_set():
-        written = pipe.write(remaining)
-        if not written:
-            break
-        remaining = remaining[written:]
-
-
-def _stop_proc(proc: subprocess.Popen | None, wait_timeout: float = 2.0) -> None:
-    if not proc:
-        return
-    try:
-        proc.kill()
-    except OSError:
-        log.debug("ignored", exc_info=True)
-    for pipe in (proc.stdin, proc.stdout):
-        if pipe:
-            try:
-                pipe.close()
-            except OSError:
-                log.debug("ignored", exc_info=True)
-    try:
-        proc.wait(timeout=wait_timeout)
-    except (OSError, subprocess.TimeoutExpired):
-        log.debug("ignored", exc_info=True)
-
-
-def _close_decoder(owner) -> None:
-    owner.stop.set()
-    with owner._cond:
-        owner._cond.notify_all()
-    with owner._proc_lock:
-        proc = owner.proc
-        owner.proc = None
-    _stop_proc(proc)
-    owner.pcm.close()
 
 
 class Decoder:

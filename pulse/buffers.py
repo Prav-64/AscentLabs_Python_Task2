@@ -1,8 +1,12 @@
-"""Thread-safe PCM and download stream buffers used by pulse.audio."""
+"""Thread-safe PCM buffers, stream feeds, and decoder process shutdown helpers."""
+import logging
+import subprocess
 import tempfile
 import threading
 
 from pulse.config import PCM_RATE
+
+log = logging.getLogger(__name__)
 
 
 class PcmFile:
@@ -177,3 +181,42 @@ class Feed:
     def snapshot_bytes(self) -> bytes:
         with self.lock:
             return bytes(self.data)
+
+
+def write_all(pipe, data, stop_event):
+    remaining = memoryview(data)
+    while remaining and not stop_event.is_set():
+        written = pipe.write(remaining)
+        if not written:
+            break
+        remaining = remaining[written:]
+
+
+def stop_proc(proc: subprocess.Popen | None, wait_timeout: float = 2.0) -> None:
+    if not proc:
+        return
+    try:
+        proc.kill()
+    except OSError:
+        log.debug("ignored", exc_info=True)
+    for pipe in (proc.stdin, proc.stdout):
+        if pipe:
+            try:
+                pipe.close()
+            except OSError:
+                log.debug("ignored", exc_info=True)
+    try:
+        proc.wait(timeout=wait_timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        log.debug("ignored", exc_info=True)
+
+
+def close_decoder(owner) -> None:
+    owner.stop.set()
+    with owner._cond:
+        owner._cond.notify_all()
+    with owner._proc_lock:
+        proc = owner.proc
+        owner.proc = None
+    stop_proc(proc)
+    owner.pcm.close()

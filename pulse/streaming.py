@@ -1,5 +1,4 @@
 import http.client
-import io
 import os
 import tempfile
 import threading
@@ -8,13 +7,13 @@ from functools import lru_cache
 from typing import Any, cast
 from urllib.error import HTTPError
 
-from pulse.audio import Decoder, Feed
 from pulse import vault
-from pulse.config import AGE_ERROR, AUDIO_FORMAT, CHUNK, CLIENTS, COOKIES_BROWSER, GENERIC_ARTISTS, YTDLP_CACHE
+from pulse.audio import Decoder, Feed
+from pulse.config import AGE_ERROR, CHUNK, GENERIC_ARTISTS, CLIENTS
 from pulse.library import Track
 from pulse.online import Online
 from pulse.streaming_cache import StreamingCacheMixin
-from pulse.util import YtdlpLogger, safe_urlopen, track_hash
+from pulse.util import safe_urlopen, track_hash
 from pulse.util import ERRORS
 
 
@@ -29,45 +28,6 @@ def _ytdlp_error():
     return _ytdlp()[2] if _ytdlp.cache_info().currsize else ()
 
 class Streaming(StreamingCacheMixin, Online):
-    def _ydl_options(self, ext_args) -> dict:
-        opts: dict[str, Any] = {
-            "format": AUDIO_FORMAT,
-            "js_runtimes": {"deno": {}, "node": {}, "quickjs": {}},
-            "remote_components": ["ejs:github"],
-            "retries": 2,
-            "fragment_retries": 2,
-            "socket_timeout": 12,
-            "cachedir": YTDLP_CACHE,
-            "quiet": True,
-            "no_warnings": False,
-            "noprogress": True,
-            "no_color": True,
-            "noplaylist": True,
-            "logger": YtdlpLogger(),
-            # Skip unused DASH/HLS manifest fetches for direct HTTP opus streams
-            "extractor_args": {"youtube": {"skip": ["dash", "hls"]}},
-        }
-        if ext_args:
-            merged = {"youtube": {**opts["extractor_args"]["youtube"], **ext_args.get("youtube", {})}}
-            opts["extractor_args"] = {**opts["extractor_args"], **ext_args, **merged}
-        return opts
-
-    @staticmethod
-    def age_help() -> str:
-        if not vault.exists():
-            return "is age-restricted: sign in under Settings > Account to play it"
-        if not vault.load():
-            return "is age-restricted and the saved sign-in can't be read: sign out, then sign in again"
-        return "is age-restricted and YouTube did not accept the sign-in: sign in again with an account that can play it in your browser"
-
-    @staticmethod
-    def _sign_in_options() -> dict:
-        if vault.exists() and vault.load():
-            return {"cookiefile": io.StringIO(vault.load())}
-        if COOKIES_BROWSER:
-            return {"cookiesfrombrowser": (COOKIES_BROWSER,)}
-        return {}
-
     def _extract(self, opts: dict, target: str, download: bool = False) -> Any:
         yt_dlp, _, _ = _ytdlp()
         jar = opts.get("cookiefile")

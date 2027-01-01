@@ -1,13 +1,15 @@
 """Pre-caching, upcoming-track scheduling, and cache-option controls for Streaming."""
+import io
 import threading
 import time
 from typing import TYPE_CHECKING, Any
 
+from pulse import vault
 from pulse.buffers import PcmFile
-from pulse.config import AGE_ERROR, CACHE_LEVELS
+from pulse.config import AGE_ERROR, AUDIO_FORMAT, CACHE_LEVELS, COOKIES_BROWSER, YTDLP_CACHE
 from pulse.library import Track
 from pulse.limits import is_valid_limit
-from pulse.util import track_hash
+from pulse.util import YtdlpLogger, track_hash
 
 
 class StreamingCacheMixin:
@@ -30,12 +32,49 @@ class StreamingCacheMixin:
         def pref(self, key: str) -> Any: ...
         def blocked(self, track: Track) -> bool: ...
         def current(self) -> Track | None: ...
-        def age_help(self) -> str: ...
         def _warm(self, track: Track) -> None: ...
         def _feed_for(self, track: Track, background: bool = False) -> Any: ...
         def _cancel_feed(self, key: str) -> None: ...
         def save_prefs(self, force: bool = False) -> None: ...
         def notify(self, msg: str) -> None: ...
+
+    def _ydl_options(self, ext_args) -> dict:
+        opts: dict[str, Any] = {
+            "format": AUDIO_FORMAT,
+            "js_runtimes": {"deno": {}, "node": {}, "quickjs": {}},
+            "remote_components": ["ejs:github"],
+            "retries": 2,
+            "fragment_retries": 2,
+            "socket_timeout": 12,
+            "cachedir": YTDLP_CACHE,
+            "quiet": True,
+            "no_warnings": False,
+            "noprogress": True,
+            "no_color": True,
+            "noplaylist": True,
+            "logger": YtdlpLogger(),
+            "extractor_args": {"youtube": {"skip": ["dash", "hls"]}},
+        }
+        if ext_args:
+            merged = {"youtube": {**opts["extractor_args"]["youtube"], **ext_args.get("youtube", {})}}
+            opts["extractor_args"] = {**opts["extractor_args"], **ext_args, **merged}
+        return opts
+
+    @staticmethod
+    def age_help() -> str:
+        if not vault.exists():
+            return "is age-restricted: sign in under Settings > Account to play it"
+        if not vault.load():
+            return "is age-restricted and the saved sign-in can't be read: sign out, then sign in again"
+        return "is age-restricted and YouTube did not accept the sign-in: sign in again with an account that can play it in your browser"
+
+    @staticmethod
+    def _sign_in_options() -> dict:
+        if vault.exists() and vault.load():
+            return {"cookiefile": io.StringIO(vault.load())}
+        if COOKIES_BROWSER:
+            return {"cookiesfrombrowser": (COOKIES_BROWSER,)}
+        return {}
 
     def _upcoming(self) -> list[Track]:
         """Songs to pre-cache, nearest first."""

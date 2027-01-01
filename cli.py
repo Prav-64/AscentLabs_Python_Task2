@@ -3,9 +3,13 @@ import json
 import os
 import subprocess
 import sys
+from urllib.parse import parse_qs, urlparse
 
 from pulse.cli_menu import line_menu, menu_player
-from pulse.config import VERSION
+from pulse.config import EQ_PRESETS, LYRIC_SOURCE_KEYS, VERSION
+from pulse.library import Track, find_extreme, matches
+from pulse.localfiles import location_of, write_m3u, write_titles
+from pulse.util import fmt_time, has_artist, is_explicit_item, is_playlist_link, parse_duration, track_hash, write_json
 
 SORT_MODES = {"az": 0, "za": 1, "short": 2, "long": 3}
 SORT_LABELS = ("A-Z", "Z-A", "shortest first", "longest first")
@@ -60,7 +64,6 @@ def _cmd_show(engine, opts, color):
         for row in tracks:
             fav = _paint("♥ ", "31", color) if row["favourite"] else "  "
             tag = " [E]" if row["explicit"] else ""
-            from pulse.util import fmt_time
             print(f"  {fav}{row['index']:>3}. {row['title']}{tag} — {row['artist']}  ({fmt_time(row['duration'])})")
 
     _emit(opts, {"playlist": name, "tracks": tracks}, render)
@@ -68,9 +71,6 @@ def _cmd_show(engine, opts, color):
 
 
 def _cmd_search(engine, opts, color):
-    from pulse.library import matches
-    from pulse.util import fmt_time, is_playlist_link
-
     rows = [{"title": t.title, "artist": t.artist, "duration": t.duration, "explicit": bool(t.explicit)} for t in engine.playlist]
     local = [dict(rows[i], source="queue", index=i + 1) for i in matches(opts.search, rows, limit=6)]
     online = []
@@ -98,10 +98,6 @@ def _cmd_search(engine, opts, color):
 
 
 def _cmd_add(engine, opts, _color):
-    from urllib.parse import parse_qs, urlparse
-    from pulse.library import Track
-    from pulse.util import is_explicit_item, is_playlist_link, parse_duration, track_hash
-
     query = opts.add.strip()
     if is_playlist_link(query):
         pid = parse_qs(urlparse(query).query or query).get("list", [query])[0]
@@ -158,8 +154,6 @@ def _cmd_sort(engine, opts, _color):
 
 
 def _cmd_extreme(engine, opts, _color):
-    from pulse.library import find_extreme
-
     if not engine.playlist:
         print("Playlist is empty.")
         return 1
@@ -197,7 +191,6 @@ def _cmd_lyrics(engine, opts, color):
     }
 
     def render():
-        from pulse.util import fmt_time
         print(_paint(f"{song.title} — {song.artist}  ({payload['source']})", "1;35", color))
         if lines:
             for item in lines:
@@ -210,8 +203,6 @@ def _cmd_lyrics(engine, opts, color):
 
 
 def _cmd_related(engine, opts, color):
-    from pulse.util import fmt_time
-
     song = engine.current()
     if not song:
         print("Playlist is empty.")
@@ -231,8 +222,6 @@ def _cmd_related(engine, opts, color):
 
 
 def _cmd_radio(engine, opts, color):
-    from pulse.util import fmt_time, has_artist
-
     wanted = opts.radio.strip()
     items = [it for it in engine.artist_tracks(wanted) if has_artist(it.get("artist", ""), wanted)]
 
@@ -258,8 +247,6 @@ def _cmd_fav(engine, _opts, _color):
 
 
 def _cmd_eq(engine, opts, _color):
-    from pulse.config import EQ_PRESETS
-
     if opts.eq.strip().casefold() == "list":
         _emit(opts, EQ_PRESETS, lambda: print("EQ presets: " + ", ".join(EQ_PRESETS)))
         return 0
@@ -272,9 +259,6 @@ def _cmd_eq(engine, opts, _color):
 
 
 def _cmd_export(engine, opts, _color):
-    from pulse.localfiles import location_of, write_m3u, write_titles
-    from pulse.util import write_json
-
     name = engine.prefs.get("list_name") or "My queue"
     target = os.path.abspath(opts.export)
     songs = engine.lists().get(name, [])
@@ -368,8 +352,6 @@ CMD_FLAGS = (
 
 
 def build_parser() -> argparse.ArgumentParser:
-    from pulse.config import LYRIC_SOURCE_KEYS
-
     parser = argparse.ArgumentParser(prog="cli.py", description="Pulse Player in the terminal")
     parser.add_argument("links", nargs="*", help="optional playlist links to import")
     parser.add_argument("--list", default="", metavar="NAME", help="open a saved playlist")

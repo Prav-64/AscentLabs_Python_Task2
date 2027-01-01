@@ -114,7 +114,7 @@ class TestArtistRadioAndLinks(unittest.TestCase):
             eng.stop_artist_radio()
             self.assertEqual(forgotten, [Track("Close Eyes", "DVRST").uid])
             forgotten.clear()
-            with patch("pulse.engine.add_list", return_value="DVRST Radio"):
+            with patch("pulse.engine_lists.add_list", return_value="DVRST Radio"):
                 eng.start_artist_radio("DVRST", items)
                 saved_name = eng.save_artist_radio()
                 self.assertEqual(saved_name, "DVRST Radio")

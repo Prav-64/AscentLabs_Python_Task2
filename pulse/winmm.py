@@ -67,3 +67,39 @@ def _bind_winmm():
         function = getattr(k32, name)
         function.argtypes, function.restype = args, result
     return wm, k32
+
+
+def scale_pcm(owner, chunk, n: int | None, np):
+    start, target = owner._level, owner._gain()
+    owner._level = target
+    if start is None:
+        start = target
+    length = len(chunk) if n is None else n
+    if start == target == 1.0:
+        return chunk
+    if start == target == 0.0:
+        return owner._zero_buf[:length] if length <= _WM_BUF else bytes(length)
+    samples = np.frombuffer(memoryview(chunk)[:length], np.int16)
+    count = len(samples)
+    if not count:
+        return b""
+    if owner._float_scratch is None or len(owner._float_scratch) < count:
+        cap = max(count, _WM_BUF // 2)
+        owner._float_scratch = np.empty(cap, dtype=np.float32)
+        owner._int16_scratch = np.empty(cap, dtype=np.int16)
+        owner._ramp_scratch = np.empty(cap, dtype=np.float32)
+    fbuf = owner._float_scratch[:count]
+    ibuf = owner._int16_scratch[:count]
+    np.copyto(fbuf, samples, casting="unsafe")
+    if start == target:
+        np.multiply(fbuf, target, out=fbuf)
+    else:
+        frames = count // 2
+        rbuf = owner._ramp_scratch[:frames * 2].reshape(frames, 2)
+        ramp = np.linspace(start, target, frames, dtype=np.float32)
+        rbuf[:, 0] = ramp
+        rbuf[:, 1] = ramp
+        np.multiply(fbuf, owner._ramp_scratch[:count], out=fbuf)
+    np.clip(fbuf, -32768.0, 32767.0, out=fbuf)
+    np.copyto(ibuf, fbuf, casting="unsafe")
+    return memoryview(ibuf).tobytes()
