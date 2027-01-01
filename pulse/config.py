@@ -83,7 +83,7 @@ PCM_RATE = RATE * 4
 GRACE = 0.45
 CLIENTS = (None, ["tv", "android_vr", "ios"], ["mweb", "web_embedded", "android"])
 
-EQ_PRESETS = {
+EQ_PRESETS: dict[str, list[float]] = {
     "Flat": [0, 0, 0, 0, 0],
     "Bass Boost": [5.5, 3.5, 0, -0.5, 0],
     "Deep Bass": [7.0, 4.5, -0.5, -1.0, 0],

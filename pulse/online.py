@@ -3,7 +3,7 @@ import json
 import random
 import time
 from difflib import SequenceMatcher
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from urllib.parse import urlencode
 
 from pulse.base import EngineBase
@@ -16,6 +16,9 @@ from pulse.util import ERRORS
 log = logging.getLogger(__name__)
 
 class Online(Lyrics, EngineBase):
+    if TYPE_CHECKING:
+        def blocked(self, track: Track) -> bool: ...
+
     def save_explicit_map(self):
         self.io_pool.submit(write_json, EXPLICIT_CACHE_PATH, dict(self.explicit_map))
 

@@ -29,7 +29,7 @@ def _ytdlp():
 
 class Streaming(Online):
     def _ydl_options(self, ext_args) -> dict:
-        opts = {
+        opts: dict[str, Any] = {
             "format": AUDIO_FORMAT,
             "js_runtimes": {"deno": {}, "node": {}, "quickjs": {}},
             "remote_components": ["ejs:github"],

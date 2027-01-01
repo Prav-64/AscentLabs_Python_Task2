@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 from ctypes import wintypes
+from typing import Any
 
 from PySide6.QtCore import qVersion
 from PySide6.QtQuick import QQuickWindow
@@ -12,12 +13,12 @@ from PySide6.QtQuick import QQuickWindow
 from pulse.audio import Stretch
 from pulse.util import fmt_bytes
 
-_win_mem = None
+_win_mem: tuple[Any, Any, Any, Any] | None = None
 
 
 def process_ram_text() -> str:
     global _win_mem
-    if os.name != "nt":
+    if sys.platform != "win32":
         try:
             with open("/proc/self/statm", encoding="ascii") as f:
                 rss_pages = int(f.read().split()[1])
@@ -41,11 +42,11 @@ def process_ram_text() -> str:
         k.GetCurrentProcess.restype = wintypes.HANDLE
         k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
         _win_mem = (k, k.GetCurrentProcess(), PMC, PMC(cb=ctypes.sizeof(PMC)))
-    k, me, PMC, c = _win_mem
-    c.cb = ctypes.sizeof(PMC)
+    k, me, pmc_cls, c = _win_mem
+    c.cb = ctypes.sizeof(pmc_cls)
     if k.K32GetProcessMemoryInfo(me, ctypes.byref(c), c.cb):
         return f"{c.m9 / 1048576:.0f} MB"
-    c.cb = PMC.m8.offset
+    c.cb = pmc_cls.m8.offset
     if k.K32GetProcessMemoryInfo(me, ctypes.byref(c), c.cb):
         return f"{c.m1 / 1048576:.0f} MB"
     return "n/a"

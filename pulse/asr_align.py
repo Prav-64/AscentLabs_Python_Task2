@@ -527,7 +527,9 @@ def _build_line_times(lines: list[str], lyric_words: list[tuple[int, str, str]],
     out = []
     prev_t = -1.0
     for li, txt in enumerate(lines):
-        t = max(prev_t + 0.15, round(max(0.0, min(max(0.5, duration - 0.3), float(times[li]))), 2))
+        raw_t = times[li]
+        base_t = prev_t + 0.15 if raw_t is None else float(raw_t)
+        t = max(prev_t + 0.15, round(max(0.0, min(max(0.5, duration - 0.3), base_t)), 2))
         prev_t = t
         out.append({"t": t, "text": txt})
     return out, match_frac

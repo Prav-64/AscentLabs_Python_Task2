@@ -776,12 +776,13 @@ def run(links=(), list_name: str = "", play: bool = False):
     if hasattr(screen, "reconfigure"):
         screen.reconfigure(encoding="utf-8", errors="replace")
     saved = None
-    if os.name == "nt":
+    termios_mod = None
+    if sys.platform == "win32":
         os.system("")
     else:
-        import termios
+        import termios as termios_mod
         import tty
-        saved = termios.tcgetattr(sys.stdin)
+        saved = termios_mod.tcgetattr(sys.stdin)
         tty.setcbreak(sys.stdin)
     os.makedirs(CACHE_DIR, exist_ok=True)
     log = open(os.path.join(CACHE_DIR, "cli.log"), "w", encoding="utf-8", buffering=1)
@@ -815,6 +816,6 @@ def run(links=(), list_name: str = "", play: bool = False):
             engine.shutdown()
         sys.stdout, sys.stderr = screen, errors
         log.close()
-        if saved:
-            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, saved)
+        if saved and termios_mod is not None:
+            termios_mod.tcsetattr(sys.stdin, termios_mod.TCSADRAIN, saved)
     print("Playlist saved. Bye!")

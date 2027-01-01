@@ -3,7 +3,7 @@ import json
 import os
 import re
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
 
@@ -71,6 +71,13 @@ def _prefer_lang(track: Track) -> str:
 
 
 class Lyrics:
+    if TYPE_CHECKING:
+        explicit_map: dict[str, bool]
+
+        def _yt(self) -> Any: ...
+        def raw_search(self, query: str, limit: int = 20) -> list[dict]: ...
+        def save_playlist(self) -> None: ...
+
     @staticmethod
     def _lyrics_path(track: Track, ext: str, old: bool = False) -> str:
         full = track.title if old else f"{track.artist} - {track.title}"

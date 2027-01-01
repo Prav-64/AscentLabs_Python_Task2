@@ -1,5 +1,4 @@
 import logging
-import os
 import threading
 import time
 from collections import Counter
@@ -31,7 +30,7 @@ from pulse.win_view import window_in_view
 
 SKIP = object()
 FONT_SCALE_MAP = dict(FONT_SCALES)
-DEFAULT_FONT_SCALE = FONT_SCALE_MAP[PREF_DEFAULTS["font_scale"]]
+DEFAULT_FONT_SCALE = FONT_SCALE_MAP[str(PREF_DEFAULTS["font_scale"])]
 
 log = logging.getLogger(__name__)
 
