@@ -289,15 +289,19 @@ class SwBackdrop(QQuickPaintedItem):
             else:
                 painter.fillRect(0, 0, w, h, self._bg_color)
                 return
+        bg_img = self._bg_img
+        if bg_img is None:
+            painter.fillRect(0, 0, w, h, self._bg_color)
+            return
         clip = painter.clipBoundingRect().toAlignedRect().intersected(QRect(0, 0, w, h))
         if clip.isEmpty():
             clip = QRect(0, 0, w, h)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
-        sx = self._bg_img.width() / w
-        sy = self._bg_img.height() / h
+        sx = bg_img.width() / w
+        sy = bg_img.height() / h
         src = QRectF(clip.x() * sx, clip.y() * sy, clip.width() * sx, clip.height() * sy)
-        painter.drawImage(QRectF(clip), self._bg_img, src)
+        painter.drawImage(QRectF(clip), bg_img, src)
         if not self._active or self._opacity <= 0.01 or not self._sprites:
             return
         bass, voice, west, east, air = self._levels

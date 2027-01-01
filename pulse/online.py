@@ -5,13 +5,12 @@ import time
 from difflib import SequenceMatcher
 from typing import cast
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
 from pulse.base import EngineBase
 from pulse.config import APP_UA, EXPLICIT_CACHE_PATH
 from pulse.library import Track
 from pulse.lyrics import Lyrics
-from pulse.util import artist_parts, clean_title, has_artist, is_explicit_item, parse_duration, track_hash, write_json
+from pulse.util import artist_parts, clean_title, has_artist, is_explicit_item, parse_duration, safe_urlopen, track_hash, write_json
 from pulse.util import ERRORS
 
 log = logging.getLogger(__name__)
@@ -45,7 +44,8 @@ class Online(Lyrics, EngineBase):
 
         try:
             url = f"https://itunes.apple.com/search?{urlencode({'term': q, 'media': 'music', 'entity': 'song', 'limit': 6})}"
-            data = json.loads(urlopen(Request(url, headers={"User-Agent": APP_UA}), timeout=5).read().decode("utf-8"))
+            with safe_urlopen(url, headers={"User-Agent": APP_UA}, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
             for r in (data.get("results") or []):
                 if r.get("trackExplicitness") != "explicit":
                     continue

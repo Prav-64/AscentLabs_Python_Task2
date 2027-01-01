@@ -6,12 +6,11 @@ import time
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import quote, urlencode
-from urllib.request import Request, urlopen
 
 from pulse.config import APP_UA, LYRICS_DIR, PAREN_RE
 from pulse.library import Track
 from pulse.race import race
-from pulse.util import artist_parts, clean_title, is_explicit_item, only_links, parse_duration, parse_lrc, track_hash
+from pulse.util import artist_parts, clean_title, is_explicit_item, only_links, parse_duration, parse_lrc, safe_urlopen, track_hash
 from pulse.util import ERRORS
 
 log = logging.getLogger(__name__)
@@ -160,9 +159,8 @@ class Lyrics:
 
     def _lrclib(self, path: str, params: dict) -> Any:
         url = f"https://lrclib.net/api/{path}?{urlencode(params)}"
-        request = Request(url, headers={"User-Agent": APP_UA})
-        reply = urlopen(request, timeout=5.0).read()
-        return json.loads(reply.decode("utf-8"))
+        with safe_urlopen(url, headers={"User-Agent": APP_UA}, timeout=5.0) as reply:
+            return json.loads(reply.read().decode("utf-8"))
 
     @staticmethod
     def _read_lrclib(data: dict) -> dict | None:
@@ -252,7 +250,8 @@ class Lyrics:
         """Uploader-written captions via lightweight watch-page fetch."""
         headers = {"User-Agent": _WEB_UA, "Accept-Language": "en-US,en;q=0.9"}
         try:
-            html = urlopen(Request(f"https://www.youtube.com/watch?v={vid}", headers=headers), timeout=5.0).read().decode("utf-8", "ignore")
+            with safe_urlopen(f"https://www.youtube.com/watch?v={vid}", headers=headers, timeout=5.0) as reply:
+                html = reply.read().decode("utf-8", "ignore")
             tracks = _decode_caption_tracks(html)
             if not tracks:
                 return None, False
@@ -264,7 +263,8 @@ class Lyrics:
             url = str(tracks[0]["baseUrl"])
             if "fmt=" not in url:
                 url += ("&" if "?" in url else "?") + "fmt=json3"
-            events = json.loads(urlopen(Request(url, headers={"User-Agent": APP_UA}), timeout=5.0).read()).get("events") or []
+            with safe_urlopen(url, headers={"User-Agent": APP_UA}, timeout=5.0) as reply:
+                events = json.loads(reply.read()).get("events") or []
         except ValueError:
             return None, False
         except ERRORS:
@@ -283,9 +283,12 @@ class Lyrics:
 
         def lookup(artist: str, title: str) -> str:
             url = f"https://api.lyrics.ovh/v1/{quote(artist, safe='')}/{quote(title, safe='')}"
-            reply = urlopen(Request(url, headers={"User-Agent": APP_UA}), timeout=4.0).read()
-            plain = str(json.loads(reply.decode("utf-8")).get("lyrics") or "")
+            with safe_urlopen(url, headers={"User-Agent": APP_UA}, timeout=4.0) as reply:
+                plain = str(json.loads(reply.read().decode("utf-8")).get("lyrics") or "")
             return re.sub(r"^Paroles de la chanson.*\n", "", plain.replace("\r", "")).strip()
+
+        def valid(text: str) -> bool:
+            return bool(text) and (len(text.splitlines()) >= 3 or len(text.split()) >= 12)
 
         had_error = False
         deadline = time.monotonic() + 6.0
@@ -294,7 +297,6 @@ class Lyrics:
             if left <= 0:
                 return None, True
             jobs = {title: lambda a=artist, t=title: lookup(a, t) for title in titles}
-            valid = lambda s: bool(s) and (len(s.splitlines()) >= 3 or len(s.split()) >= 12)
             results, errors, unfinished = race(jobs, timeout=left, good=valid)
             plain = next((results[title] for title in titles if valid(results.get(title, ""))), "")
             if plain:
@@ -401,7 +403,7 @@ class Lyrics:
 
     def lyrics_offline(self) -> bool:
         try:
-            urlopen(Request("https://lrclib.net", headers={"User-Agent": APP_UA}), timeout=4).close()
+            safe_urlopen("https://lrclib.net", headers={"User-Agent": APP_UA}, timeout=4).close()
             return False
         except OSError as err:
             return not hasattr(err, "code")

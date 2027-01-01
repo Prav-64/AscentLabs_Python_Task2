@@ -28,7 +28,7 @@ def _complete_name(short_name, full_names):
     return best or short_name
 
 
-_cache = ({}, 0.0)
+_cache: tuple[dict[str, int], float] = ({}, 0.0)
 
 
 def _add_unique(found, name, number):
@@ -63,7 +63,7 @@ def outputs(force: bool = False):
     cached, at = _cache
     if not force and cached and time.monotonic() - at < 3.0:
         return dict(cached)
-    found = {}
+    found: dict[str, int] = {}
     try:
         if os.name == "nt":
             _add_windows_outputs(found)

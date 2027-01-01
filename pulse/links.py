@@ -4,6 +4,7 @@ import urllib.parse
 import urllib.request
 
 from pulse.config import APP_UA
+from pulse.util import safe_urlopen
 from pulse.library import Track
 
 SPOTIFY_HOST = "open.spotify.com"
@@ -61,8 +62,7 @@ def spotify_title(link: str) -> str:
     if "/track/" not in path:
         raise ValueError("Only single Spotify track links can be added.")
     address = f"https://{SPOTIFY_HOST}/oembed?url={urllib.parse.quote(link, safe='')}"
-    request = urllib.request.Request(address, headers={"User-Agent": APP_UA})
-    with urllib.request.urlopen(request, timeout=10) as response:
+    with safe_urlopen(address, headers={"User-Agent": APP_UA}, timeout=10) as response:
         payload = json.load(response)
     title = str(payload.get("title") or "").strip()
     if not title:

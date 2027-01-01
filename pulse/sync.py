@@ -41,6 +41,9 @@ def _token() -> str:
         return f.read().strip()
 
 
+MAX_LINE_BYTES = 16 << 20
+
+
 class Peer:
     def __init__(self, sock: socket.socket, inbox: queue.Queue):
         self.sock, self.inbox = sock, inbox
@@ -59,8 +62,16 @@ class Peer:
     def _read(self):
         try:
             with self.sock.makefile("rb") as lines:
-                for line in lines:
-                    self.inbox.put((self, json.loads(line)))
+                while True:
+                    line = lines.readline(MAX_LINE_BYTES + 1)
+                    if not line:
+                        break
+                    if len(line) > MAX_LINE_BYTES:
+                        raise ValueError("Sync message exceeded max size")
+                    payload = json.loads(line)
+                    if not isinstance(payload, dict):
+                        continue
+                    self.inbox.put((self, payload))
         except (OSError, ValueError):
             log.debug("ignored", exc_info=True)
         self.inbox.put((self, None))

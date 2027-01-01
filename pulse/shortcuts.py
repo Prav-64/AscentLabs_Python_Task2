@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 from pulse.config import CACHE_DIR
 from pulse.util import read_json, write_json
@@ -44,7 +45,7 @@ RESERVED = ("Esc", "Return", "Enter", "Tab", "F5") + tuple("0123456789")
 SHIFTED = {"<": ",", ">": ".", "?": "/", "+": "="}
 ARROWS = {"Left": "←", "Right": "→", "Up": "↑", "Down": "↓"}
 
-_loaded = {"stamp": None, "keys": {}}
+_loaded: dict[str, Any] = {"stamp": None, "keys": {}}
 
 
 def bindings():

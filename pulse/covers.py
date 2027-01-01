@@ -2,13 +2,13 @@ import hashlib
 import http.client
 import os
 import threading
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QRectF, Qt, QUrl
 from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter
 
 from pulse.config import APP_UA, CACHE_DIR
+from pulse.util import safe_urlopen
 
 ROUNDED_DIR = os.path.join(CACHE_DIR, "rounded")
 BLUR_SIZE = 14
@@ -16,7 +16,7 @@ DOWNLOAD_TIMEOUT = 8
 MAX_ROUNDED_BYTES = 50 << 20
 
 downloads = ThreadPoolExecutor(max_workers=4, thread_name_prefix="covers")
-waiting = set()
+waiting: set[str] = set()
 _lock = threading.Lock()
 _trim_saves = 0
 _trim_bytes = -1
@@ -112,8 +112,7 @@ def _round_local(local_path, source, path, width, height, radius, soft, on_ready
 def download_and_round(source, path, width, height, radius, soft, on_ready):
     saved = False
     try:
-        request = urllib.request.Request(source, headers={"User-Agent": APP_UA})
-        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+        with safe_urlopen(source, headers={"User-Agent": APP_UA}, timeout=DOWNLOAD_TIMEOUT) as response:
             image = QImage.fromData(response.read())
         saved = save_rounded(image, path, width, height, radius, soft)
     except (OSError, ValueError, RuntimeError, http.client.HTTPException) as error:
@@ -160,8 +159,7 @@ def _open_image_source(source: str) -> QImage:
     if os.path.isfile(source):
         return QImage(source)
     if source.startswith("http"):
-        request = urllib.request.Request(source, headers={"User-Agent": APP_UA})
-        with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT) as response:
+        with safe_urlopen(source, headers={"User-Agent": APP_UA}, timeout=DOWNLOAD_TIMEOUT) as response:
             return QImage.fromData(response.read())
     return QImage()
 
@@ -193,7 +191,7 @@ def backdrop_file(source, blur, bg_hex, surface, on_ready, mode="Dynamic"):
         return ""
     mono = mode == "Mono"
     key = f"bg|{source}|{round(float(blur), 2)}|{bg_hex}|{surface}|{int(mono)}"
-    path = os.path.join(ROUNDED_DIR, hashlib.md5(key.encode()).hexdigest() + ".png")
+    path = os.path.join(ROUNDED_DIR, hashlib.md5(key.encode(), usedforsecurity=False).hexdigest() + ".png")
     if os.path.exists(path):
         return QUrl.fromLocalFile(path).toString()
     with _lock:
@@ -208,7 +206,7 @@ def rounded_file(source, width, height, radius, soft, on_ready):
     if width < 1 or height < 1:
         return source
     key = f"{source}|{width}|{height}|{radius}|{soft}"
-    path = os.path.join(ROUNDED_DIR, hashlib.md5(key.encode()).hexdigest() + ".png")
+    path = os.path.join(ROUNDED_DIR, hashlib.md5(key.encode(), usedforsecurity=False).hexdigest() + ".png")
     if os.path.exists(path):
         return QUrl.fromLocalFile(path).toString()
     url = QUrl(source)

@@ -55,6 +55,8 @@ def _ask_browser(port: int, path: str, method: str) -> dict:
                 length = head[1] & 127
                 if length > 125:
                     length = struct.unpack(">H" if length == 126 else ">Q", stream.read(2 if length == 126 else 8))[0]
+                if length > (16 << 20):
+                    raise OSError("Browser reply exceeded max frame size")
                 data = stream.read(length)
                 if head[0] & 15 > 2:
                     continue
@@ -72,6 +74,7 @@ def _read_cookies(browser: str) -> list[dict]:
         os.remove(port_file)
     proc = subprocess.Popen([browser, f"--user-data-dir={PROFILE}", "--headless=new", "--remote-debugging-port=0",
                              "--no-first-run", "--disable-gpu", "about:blank"])
+    _open[:] = [p for p in _open if p.poll() is None]
     _open.append(proc)
     try:
         for _ in range(200):
@@ -118,6 +121,7 @@ def sign_in():
     try:
         window = subprocess.Popen([browser, f"--user-data-dir={PROFILE}", "--no-first-run", "--no-default-browser-check",
                                    "--disable-background-mode", "--new-window", LOGIN_URL])
+        _open[:] = [p for p in _open if p.poll() is None]
         _open.append(window)
         try:
             window.wait(600)

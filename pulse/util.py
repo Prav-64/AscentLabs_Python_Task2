@@ -12,16 +12,26 @@ import threading
 import time
 from functools import lru_cache
 from typing import Any, cast
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 from PIL import Image
 
 from pulse import timing
-from pulse.config import CACHE_RANGES, PAREN_RE
+from pulse.config import APP_UA, CACHE_RANGES, PAREN_RE
 
 log = logging.getLogger(__name__)
 
 ERRORS = (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, RuntimeError,
           http.client.HTTPException)
+
+
+def safe_urlopen(url: str, *, headers: dict[str, str] | None = None, timeout: float = 10.0):
+    scheme = urlparse(url).scheme.lower()
+    if scheme not in ("http", "https"):
+        raise ValueError(f"Unsupported URL scheme: {scheme!r}")
+    req = Request(url, headers=headers or {"User-Agent": APP_UA})
+    return urlopen(req, timeout=timeout)
 
 def eq_freqs(n: int) -> list[int]:
     n = max(5, min(10, int(n)))
@@ -49,7 +59,7 @@ def resample_curve(vals: list[float], n: int) -> list[float]:
 
 @lru_cache(maxsize=16384)
 def track_hash(title: str) -> str:
-    return hashlib.sha1(title.strip().lower().encode()).hexdigest()[:16]
+    return hashlib.sha1(title.strip().lower().encode(), usedforsecurity=False).hexdigest()[:16]
 
 ARTIST_SPLIT_RE = re.compile(r",|&| x |\bfeat\.?\s|\bft\.?\s", re.IGNORECASE)
 
@@ -83,10 +93,7 @@ def is_profane(text: str) -> bool:
 def is_explicit_item(obj: dict) -> bool:
     if obj.get("isExplicit"):
         return True
-    for b in (obj.get("badges") or []):
-        if "explicit" in str(b).lower():
-            return True
-    return False
+    return any("explicit" in str(b).lower() for b in (obj.get("badges") or []))
 
 def is_playlist_link(text: str) -> bool:
     return "list=" in text or "youtube.com/playlist" in text
@@ -120,13 +127,14 @@ OFFSET_RE = re.compile(r"\[offset:\s*([+-]?\d+)\]", re.I)
 LINK_RE = re.compile(r'"?(?:file:|https?://|[A-Za-z]:[\\/]|\\\\|/(?:home|Users)/)')
 
 def parse_lrc(text: str) -> list[dict]:
-    lines, shift = [], OFFSET_RE.search(text)
-    shift = int(shift[1]) / 1000 if shift else 0
+    lines: list[dict] = []
+    shift_match = OFFSET_RE.search(text)
+    shift = int(shift_match[1]) / 1000 if shift_match else 0.0
     for ln in text.splitlines():
         stamps = STAMP_RE.findall(ln)
         words = re.sub(r"<[\d:.]+>", "", STAMP_RE.sub("", ln)).strip()
         if words:
-            lines += [{"t": round(max(0, int(m) * 60 + float(s.replace(":", ".")) - shift), 2), "text": words} for m, s in stamps]
+            lines += [{"t": round(max(0.0, int(m) * 60 + float(s.replace(":", ".")) - shift), 2), "text": words} for m, s in stamps]
     return sorted(lines, key=lambda x: x["t"])
 
 def only_links(text: str) -> bool:
@@ -143,13 +151,11 @@ def line_at(times: list, at: float, hint: int = -1) -> int:
 
 def spread_lines(text: str, duration: float, audio_pcm: bytes | None = None) -> list[dict]:
     """Predict line times using the compact MLP + online model, snapped to vocals/beats when audio is ready."""
-    words, rests = [], []
+    words: list[str] = []
+    rests: list[int] = []
     for ln in text.splitlines():
         ln = ln.strip()
-        if not ln:
-            if rests:
-                rests[-1] = 1
-        elif (ln.startswith("[") and ln.endswith("]")) or re.fullmatch(r"(verse|chorus|bridge|intro|outro|hook|pre-?chorus)\s*\d*\s*:", ln, re.I):
+        if not ln or (ln.startswith("[") and ln.endswith("]")) or re.fullmatch(r"(verse|chorus|bridge|intro|outro|hook|pre-?chorus)\s*\d*\s*:", ln, re.I):
             if rests:
                 rests[-1] = 1
         elif timing.is_lyric_line(ln):

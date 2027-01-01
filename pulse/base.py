@@ -6,7 +6,6 @@ import queue
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.request import Request, urlopen
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 
@@ -17,7 +16,7 @@ from pulse.config import PREF_DEFAULTS, DEFAULT_VOLUME, APP_UA, CACHE_DIR, CACHE
 from pulse.library import Track, load_tracks, open_name, save_tracks
 from pulse.media import MediaBridge
 from pulse.output import Player
-from pulse.util import clean_prefs, extract_seed_color, is_explicit_item, parse_duration, read_json, track_hash, write_json, hd_art
+from pulse.util import clean_prefs, extract_seed_color, is_explicit_item, parse_duration, read_json, safe_urlopen, track_hash, write_json, hd_art
 from pulse.util import ERRORS
 
 log = logging.getLogger(__name__)
@@ -268,7 +267,8 @@ class EngineBase:
                     return
                 if not url:
                     return
-                data = urlopen(Request(hd_art(url), headers={"User-Agent": APP_UA}), timeout=8).read()
+                with safe_urlopen(hd_art(url), headers={"User-Agent": APP_UA}, timeout=8) as resp:
+                    data = resp.read()
                 if data:
                     self.net_bytes += len(data)
                     self.cache.put_cover(title, data, url)

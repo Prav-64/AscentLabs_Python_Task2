@@ -100,9 +100,9 @@ class TestCliAndControllers(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             # Patch imported constants too so command-mode tests stay isolated from real data/.
             script = (
-                "import os, sys; sys.path.insert(0, %r); "
+                "import os, sys; sys.path.insert(0, {!r}); "
                 "from pulse import base, config, library, stats; "
-                "data = os.path.join(%r, 'data'); cache = os.path.join(%r, '.cache'); "
+                "data = os.path.join({!r}, 'data'); cache = os.path.join({!r}, '.cache'); "
                 "os.makedirs(data, exist_ok=True); os.makedirs(cache, exist_ok=True); "
                 "config.DATA_DIR = data; config.CACHE_DIR = base.CACHE_DIR = cache; "
                 "config.PLAYLIST_PATH = library.PLAYLIST_PATH = os.path.join(data, 'playlist.json'); "
@@ -115,7 +115,7 @@ class TestCliAndControllers(unittest.TestCase):
                 "rc_eq = cli.run_command_mode(cli.build_parser().parse_args(['--eq', 'list'])); "
                 "rc_stats = cli.run_command_mode(cli.build_parser().parse_args(['--stats', '--json'])); "
                 "print('RCS', rc_miss, rc_eq, rc_stats)"
-            ) % (root, td, td)
+            ).format(root, td, td)
             proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, env=env)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertIn("RCS 1 0 0", proc.stdout)

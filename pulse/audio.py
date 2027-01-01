@@ -9,6 +9,8 @@ import time
 from pulse.config import NO_WIN, PCM_RATE, RATE, ffmpeg_exe
 from pulse.util import eq_freqs
 
+from typing import ClassVar
+
 log = logging.getLogger(__name__)
 
 _np = None
@@ -455,7 +457,7 @@ class Decoder:
 
 
 class Stretch:
-    eq = [0.0, 0.0, 0.0, 0.0, 0.0]
+    eq: ClassVar[list[float]] = [0.0, 0.0, 0.0, 0.0, 0.0]
     _eq_cache_key = None
     _eq_cache_val = None
 

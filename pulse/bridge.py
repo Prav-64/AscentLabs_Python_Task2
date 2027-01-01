@@ -7,7 +7,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 from dataclasses import asdict
-from typing import Any
+from typing import Any, ClassVar
 
 from PySide6.QtCore import Property, QAbstractListModel, QElapsedTimer, QModelIndex, QObject, QPointF, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QCursor, QFontDatabase, QGuiApplication, QKeySequence
@@ -91,6 +91,8 @@ class Core(QObject):
     frame = Signal(float)
     clockChanged = Signal()
     keyUp = Signal()
+
+    _clock_fps: int = 0
 
     def _get_clock(self) -> int:
         return self._clock_fps
@@ -483,7 +485,7 @@ class Core(QObject):
 
     def _publish(self, state, pb, seen):
         fresh = state != self._st and (seen or any(state[k] != self._st.get(k) for k in ("seen", "uid", "advancing")))
-        moved = fresh or seen and pb != self._pb
+        moved = fresh or (seen and pb != self._pb)
         if moved:
             self._pb = pb
         if fresh:
@@ -925,7 +927,7 @@ class Core(QObject):
         self.restart = True
         QGuiApplication.quit()
 
-    ACTIONS = {
+    ACTIONS: ClassVar[dict] = {
         "play": lambda self, what, i: self.e.play_song(i),
         "toggle": lambda self, what, i: self.e.toggle_play(),
         "next": lambda self, what, i: self.e.play_next(),

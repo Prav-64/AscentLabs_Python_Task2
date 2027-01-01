@@ -81,7 +81,7 @@ def available() -> bool:
 
 
 def cache_path(uid: str, plain_lyrics: str) -> str:
-    th = hashlib.sha1(plain_lyrics.encode("utf-8", errors="ignore")).hexdigest()[:12]
+    th = hashlib.sha1(plain_lyrics.encode("utf-8", errors="ignore"), usedforsecurity=False).hexdigest()[:12]
     return os.path.join(CACHE_DIR, f"{track_hash(uid)}.{th}.asr.json")
 
 
@@ -136,7 +136,7 @@ def skeleton(word: str) -> str:
                 out.append(ch)
     raw = "".join(out).replace("ph", "f")
     # Collapse consecutive duplicates ("kamrre" -> "kamre")
-    dedup = []
+    dedup: list[str] = []
     for ch in raw:
         if not dedup or dedup[-1] != ch:
             dedup.append(ch)
@@ -313,7 +313,7 @@ _HINGLISH_STOP = {
     "hai", "hain", "nahi", "nahin", "mein", "main", "mera", "meri", "mere", "tera", "teri", "tere",
     "tujhe", "mujhe", "hum", "tum", "kya", "kyu", "kyun", "dil", "pyaar", "pyar", "lag", "gayi",
     "gayee", "gaya", "raat", "zindagi", "jaane", "aaj", "abhi", "kar", "karo", "karta", "wala",
-    "wali", "yeh", "woh", "toh", "bhi", "aur", "koi", "nahi", "bina", "sath", "saath", "chal",
+    "wali", "yeh", "woh", "toh", "bhi", "aur", "koi", "bina", "sath", "saath", "chal",
 }
 _LATIN_DIACRITIC_LANGS = (
     ("pt", set("ãõç")),

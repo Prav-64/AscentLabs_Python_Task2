@@ -233,9 +233,8 @@ class LyricsController:
         missing = []
         for prov in LYRIC_SOURCE_KEYS[1:]:
             hit = e.cache.get_lyrics(f"{t.uid}#{prov}")
-            if hit and hit.get("match") == LYRIC_MATCH:
-                if not hit.get("empty") or now - hit.get("at", 0) < EMPTY_TTL:
-                    continue
+            if hit and hit.get("match") == LYRIC_MATCH and (not hit.get("empty") or now - hit.get("at", 0) < EMPTY_TTL):
+                continue
             missing.append(prov)
         if not missing or e.stop_event.is_set():
             return

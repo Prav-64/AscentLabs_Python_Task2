@@ -310,7 +310,7 @@ def predict_weights(words: list[str], rests: list[int], script: str = "global") 
     with _lock:
         songs = _load()["scripts"].get(script, {}).get("songs", 0)
     online_w = min(0.55, 0.22 + 0.015 * songs)
-    return [max(0.2, (1.0 - online_w) * p + online_w * l) for p, l in zip(pred, lin)]
+    return [max(0.2, (1.0 - online_w) * p + online_w * lin_val) for p, lin_val in zip(pred, lin)]
 
 
 def vocal_model() -> dict | None:

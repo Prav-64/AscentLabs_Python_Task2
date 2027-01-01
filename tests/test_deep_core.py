@@ -1,5 +1,4 @@
 import json
-import math
 import os
 import tempfile
 import time
@@ -10,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 from PySide6.QtGui import QColor, QImage
 
-from pulse import asr_align, covers, limits, sysinfo
+from pulse import asr_align, covers, sysinfo
 from pulse.audio import PcmFile, _RingPcm, _compile_eq_fir
 from pulse.cache import Cache
 from pulse.config import EQ_PRESETS, PREF_DEFAULTS, RATE
@@ -18,7 +17,7 @@ from pulse.library import Track, clean_tracks, find_extreme, free_name, sort_tra
 from pulse.limits import describe_range, is_valid_limit, parse_limit
 from pulse.localfiles import location_of, read_playlist, safe_name, write_m3u, write_titles
 from pulse.lyrics import Lyrics, _decode_caption_tracks, _prefer_lang
-from pulse.lyrics_ctrl import EMPTY_TTL, LYRIC_MATCH, LyricsController
+from pulse.lyrics_ctrl import EMPTY_TTL, LyricsController
 from pulse.util import (
     eq_freqs,
     extract_seed_color,
@@ -309,15 +308,15 @@ class TestLyricsAsrAndUtil(unittest.TestCase):
     def test_fetch_ovh_rejects_short_garbage_and_auto_distinguishes_failed_vs_empty(self):
         lyr = Lyrics()
         t = Track("Night Drive", "Wilee", duration=125.0)
-        with patch("pulse.lyrics.urlopen") as mock_open:
-            mock_open.return_value.read.return_value = b'{"lyrics":"bad junk"}'
+        with patch("pulse.util.urlopen") as mock_open:
+            mock_open.return_value.__enter__.return_value.read.return_value = b'{"lyrics":"bad junk"}'
             found, failed = lyr._fetch_ovh(t)
             self.assertIsNone(found)
             self.assertFalse(failed)
 
-        with patch("pulse.lyrics.urlopen") as mock_open:
+        with patch("pulse.util.urlopen") as mock_open:
             good = "\n".join(f"Real lyric line number {i}" for i in range(6))
-            mock_open.return_value.read.return_value = json.dumps({"lyrics": good}).encode()
+            mock_open.return_value.__enter__.return_value.read.return_value = json.dumps({"lyrics": good}).encode()
             found, failed = lyr._fetch_ovh(t)
             self.assertIsNotNone(found)
             self.assertFalse(failed)
@@ -383,6 +382,31 @@ class TestLyricsAsrAndUtil(unittest.TestCase):
         self.assertEqual(hex_rgba("#112233", 128), (17, 34, 51, 128))
         self.assertIn("lyric_autoscroll", PREF_DEFAULTS)
         self.assertEqual(RATE, 48000)
+
+    def test_security_guards_safe_urlopen_and_sync_max_line(self):
+        import queue
+        import socket
+        from pulse.sync import MAX_LINE_BYTES, Peer
+        from pulse.util import safe_urlopen
+
+        for bad in ("file:///etc/passwd", "ftp://example.com/a", "javascript:alert(1)"):
+            with self.assertRaises(ValueError):
+                safe_urlopen(bad)
+
+        # Oversized TCP line closes cleanly instead of OOMing inbox.
+        a, b = socket.socketpair()
+        inbox: queue.Queue = queue.Queue()
+        try:
+            peer = Peer(a, inbox)
+            try:
+                b.sendall(b"x" * (MAX_LINE_BYTES + 64) + b"\n")
+            except OSError:
+                pass
+            got = inbox.get(timeout=5)
+            self.assertEqual(got, (peer, None))
+            peer.close()
+        finally:
+            b.close()
 
 
 if __name__ == "__main__":

@@ -6,7 +6,6 @@ import threading
 import time
 from typing import Any, cast
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
 from pulse.audio import Decoder, Feed, PcmFile
 from pulse import vault
@@ -14,7 +13,7 @@ from pulse.config import AGE_ERROR, AUDIO_FORMAT, CACHE_LEVELS, CHUNK, CLIENTS, 
 from pulse.limits import is_valid_limit
 from pulse.library import Track
 from pulse.online import Online
-from pulse.util import YtdlpLogger, track_hash
+from pulse.util import YtdlpLogger, safe_urlopen, track_hash
 from pulse.util import ERRORS
 
 _ytdlp_cache = None
@@ -163,9 +162,7 @@ class Streaming(Online):
             try:
                 self._primary_link(track)
             except Exception as exc:
-                if _ytdlp_cache and isinstance(exc, _ytdlp_cache[2]):
-                    self.links[key] = (None, time.monotonic())
-                elif isinstance(exc, ERRORS):
+                if (_ytdlp_cache and isinstance(exc, _ytdlp_cache[2])) or isinstance(exc, ERRORS):
                     self.links[key] = (None, time.monotonic())
                 else:
                     raise
@@ -221,11 +218,7 @@ class Streaming(Online):
                             continue
                     if reply.status == 206:
                         total = int(reply.headers["Content-Range"].rsplit("/", 1)[1])
-                    elif reply.status == 403:
-                        reply.read()
-                        self._pull_whole(link, feed, got)
-                        return
-                    elif got:
+                    elif reply.status == 403 or got:
                         reply.read()
                         self._pull_whole(link, feed, got)
                         return
@@ -265,7 +258,7 @@ class Streaming(Online):
     def _pull_whole(self, link: dict, feed: Feed, have: int):
         _, DownloadError, _ = _ytdlp()
         headers = dict(link.get("http_headers") or {})
-        with urlopen(Request(link["url"], headers=headers), timeout=12) as reply:
+        with safe_urlopen(link["url"], headers=headers, timeout=12) as reply:
             length, seen = int(reply.headers.get("Content-Length") or 0), 0
             while True:
                 piece = reply.read1(65536)

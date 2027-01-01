@@ -14,7 +14,8 @@ def race(jobs: dict, *, timeout: float, good=None, usable=None, grace: float = 0
     after the first result that passes `usable`, or after `timeout` seconds.
     Jobs still running are left to finish on their own.
     """
-    results, errors = {}, {}
+    results: dict = {}
+    errors: dict = {}
     if not jobs:
         return results, errors, set()
     pool = ThreadPoolExecutor(max_workers=len(jobs))
