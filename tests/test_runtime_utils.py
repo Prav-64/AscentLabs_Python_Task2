@@ -12,10 +12,16 @@ from PySide6.QtGui import QGuiApplication
 
 import main as app_main
 from pulse import app as pulse_app
-from pulse import devices, gpus, portable, signin, sysinfo, vault, window
 from pulse.clients import ClientPool
+from pulse.devices import _add_unique, _complete_name, outputs
+from pulse.gpus import _linux_adapters, adapters
 from pulse.media import MediaBridge
+from pulse.portable import Output, bind
 from pulse.race import race
+from pulse.signin import cancel as signin_cancel, find_browser, signed_in
+from pulse.sysinfo import disk_totals, memory_totals, process_ram_text, usage_snapshot
+from pulse.vault import COOKIES_PATH, MARKER, PATH, clear as vault_clear, exists as vault_exists, has_login, load as vault_load, problem as vault_problem, refresh as vault_refresh
+from pulse.window import make_icon
 
 
 def _app():
@@ -49,7 +55,7 @@ class TestClientsAndRace(unittest.TestCase):
         def boom():
             raise ValueError("nope")
 
-        res, err, unfinished = race({"ok": ok, "bad": boom}, timeout=1.0, good=lambda v: v == "hit")
+        res, _err, unfinished = race({"ok": ok, "bad": boom}, timeout=1.0, good=lambda v: v == "hit")
         self.assertEqual(res.get("ok"), "hit")
         self.assertIsInstance(unfinished, set)
         res2, err2, _ = race({"bad": boom}, timeout=1.0)
@@ -59,17 +65,18 @@ class TestClientsAndRace(unittest.TestCase):
 
 class TestPortableAndDevices(unittest.TestCase):
     def test_portable_output_fill_volume_pause_reset(self):
-        out, events = portable.bind()
+        out, events = bind()
+        self.assertIsInstance(out, Output)
         self.assertEqual(out.waveOutPrepareHeader(), 0)
+        self.assertEqual(out.waveOutUnprepareHeader(), 0)
+        self.assertEqual(events.CreateEventW(), 0)
         events.SetEvent(0)
         events.WaitForSingleObject(0, 10)
         events.CloseHandle(0)
 
-        hdr = SimpleNamespace(dwFlags=0, lpData=0, dwBufferLength=0)
         pcm = np.array([1000, -1000, 2000, -2000], dtype=np.int16).tobytes()
         buf = ctypes.create_string_buffer(pcm, len(pcm))
-        hdr.lpData = ctypes.addressof(buf)
-        hdr.dwBufferLength = len(pcm)
+        hdr = SimpleNamespace(dwFlags=0, lpData=ctypes.addressof(buf), dwBufferLength=len(pcm))
         out.waveOutWrite(0, SimpleNamespace(_obj=hdr), 0)
 
         out.waveOutSetVolume(0, 0x8000)
@@ -101,24 +108,25 @@ class TestPortableAndDevices(unittest.TestCase):
         out.waveOutClose(0)
 
     def test_devices_helpers(self):
-        self.assertEqual(devices._complete_name("Speakers (Real", ["Speakers (Realtek Audio)"]), "Speakers (Realtek Audio)")
-        self.assertEqual(devices._complete_name("USB", []), "USB")
+        self.assertEqual(_complete_name("Speakers (Real", ["Speakers (Realtek Audio)"]), "Speakers (Realtek Audio)")
+        self.assertEqual(_complete_name("USB", []), "USB")
         found = {}
-        devices._add_unique(found, "Headphones", 0)
-        devices._add_unique(found, "Headphones", 1)
+        _add_unique(found, "Headphones", 0)
+        _add_unique(found, "Headphones", 1)
         self.assertEqual(found, {"Headphones": 0, "Headphones (2)": 1})
-        with patch.object(devices, "_add_windows_outputs", lambda d: d.__setitem__("Test", 0)), patch.object(devices, "_add_other_outputs", lambda d: d.__setitem__("Test", 0)):
-            res = devices.outputs(force=True)
+        with patch("pulse.devices._add_windows_outputs", lambda d: d.__setitem__("Test", 0)), patch("pulse.devices._add_other_outputs", lambda d: d.__setitem__("Test", 0)):
+            res = outputs(force=True)
             self.assertEqual(res, {"Test": 0})
-            self.assertEqual(devices.outputs(force=False), {"Test": 0})
+            self.assertEqual(outputs(force=False), {"Test": 0})
 
 
 class TestGpusMediaSysinfo(unittest.TestCase):
-    def test_linux_adapters_handles_missing_binary(self):
+    def test_linux_adapters_and_adapters(self):
         with patch("pulse.gpus.shutil.which", return_value=None):
-            self.assertEqual(gpus._linux_adapters(), [])
+            self.assertEqual(_linux_adapters(), [])
         with patch("pulse.gpus.shutil.which", return_value="/usr/bin/nvidia-smi"), patch("pulse.gpus.subprocess.check_output", return_value="RTX 3050\n\n"):
-            self.assertEqual(gpus._linux_adapters(), [(0, "RTX 3050")])
+            self.assertEqual(_linux_adapters(), [(0, "RTX 3050")])
+        self.assertIsInstance(adapters(), list)
 
     def test_media_bridge_events_and_inactive_noop(self):
         q: queue.Queue = queue.Queue()
@@ -133,39 +141,65 @@ class TestGpusMediaSysinfo(unittest.TestCase):
         mb._pressed(None, SimpleNamespace(button=3))
         self.assertEqual(q.get_nowait(), "next")
 
-    def test_sysinfo_memory_and_disk(self):
-        ram = sysinfo.process_ram_text()
+    def test_sysinfo_memory_disk_and_snapshot(self):
+        ram = process_ram_text()
         self.assertTrue(ram.endswith("MB") or ram == "n/a")
-        free_mem, total_mem = sysinfo.memory_totals()
+        free_mem, total_mem = memory_totals()
         self.assertIsInstance(free_mem, str)
         self.assertIsInstance(total_mem, str)
         with tempfile.TemporaryDirectory() as td:
-            free_d, total_d = sysinfo.disk_totals(td)
+            free_d, total_d = disk_totals(td)
             self.assertTrue(total_d.startswith("of ") or free_d == "n/a")
+
+        class _Cache:
+            folder = tempfile.gettempdir()
+            disk_index: dict = {}
+
+            def usage_stats(self):
+                return (1000, 500, 2000)
+
+            def ram_usage(self):
+                return (1, 1024)
+
+        snap = usage_snapshot(SimpleNamespace(
+            cache=_Cache(), decoder=None, feeds={}, links={}, speed=1.0,
+            net_bps=0, net_bytes=0, last_resolve_ms=0,
+            player=SimpleNamespace(backend_name="test", stream=None),
+            current=lambda: None, lists=lambda: {}, precache_status=lambda: "Idle",
+        ))
+        self.assertEqual(snap["source"], "Idle")
+        self.assertIn("runtime", snap)
 
 
 class TestVaultSigninWindowAppMain(unittest.TestCase):
-    def test_vault_login_detection_and_clear(self):
-        self.assertTrue(vault.has_login(".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n"))
-        self.assertFalse(vault.has_login(".youtube.com\tTRUE\t/\tTRUE\t0\tPREF\tabc\n"))
+    def test_vault_lifecycle(self):
+        self.assertTrue(has_login(".youtube.com\tTRUE\t/\tTRUE\t0\tSID\tabc\n"))
+        self.assertFalse(has_login(".youtube.com\tTRUE\t/\tTRUE\t0\tPREF\tabc\n"))
+        self.assertFalse(vault_refresh(".youtube.com\tTRUE\t/\tTRUE\t0\tPREF\tabc\n"))
         with tempfile.TemporaryDirectory() as td:
-            p = os.path.join(td, "cookies.dpapi")
-            m = os.path.join(td, "cookies.keyring")
-            with patch.object(vault, "PATH", p), patch.object(vault, "MARKER", m), patch.object(vault, "COOKIES_PATH", os.path.join(td, "c.txt")):
-                vault.clear()
-                self.assertFalse(vault.exists())
-                self.assertEqual(vault.problem(), "")
+            with (
+                patch("pulse.vault.PATH", os.path.join(td, "cookies.dpapi")),
+                patch("pulse.vault.MARKER", os.path.join(td, "cookies.keyring")),
+                patch("pulse.vault.COOKIES_PATH", os.path.join(td, "c.txt")),
+            ):
+                vault_clear()
+                self.assertFalse(vault_exists())
+                self.assertEqual(vault_load(), "")
+                self.assertEqual(vault_problem(), "")
+        self.assertTrue(PATH.endswith("cookies.dpapi"))
+        self.assertTrue(MARKER.endswith("cookies.keyring"))
+        self.assertTrue(COOKIES_PATH.endswith("cookies.txt"))
 
     def test_signin_helpers(self):
-        self.assertIsInstance(signin.find_browser(), str)
-        with patch.object(vault, "exists", return_value=False):
-            self.assertFalse(signin.signed_in())
-        signin.cancel()
+        self.assertIsInstance(find_browser(), str)
+        with patch("pulse.vault.exists", return_value=False):
+            self.assertFalse(signed_in())
+        signin_cancel()
 
     def test_window_make_icon_and_app_helpers(self):
         _app()
-        for style in ("Note", "Disc", "Wave"):
-            icon = window.make_icon(style, "#33aa77", "")
+        for style in ("Note", "Disc", "Wave", "Custom"):
+            icon = make_icon(style, "#33aa77", "")
             self.assertFalse(icon.isNull())
 
         class _Sig:
@@ -177,8 +211,7 @@ class TestVaultSigninWindowAppMain(unittest.TestCase):
 
         sig = _Sig()
         filt = pulse_app.WindowFilter(SimpleNamespace(keyUp=sig))
-        ev = QEvent(QEvent.Type.ContextMenu)
-        self.assertTrue(filt.eventFilter(None, ev))
+        self.assertTrue(filt.eventFilter(None, QEvent(QEvent.Type.ContextMenu)))
 
         with patch.object(pulse_app, "read_json", return_value={"render": "No Acceleration"}):
             self.assertEqual(pulse_app.choose_graphics(False, []), "No Acceleration")
