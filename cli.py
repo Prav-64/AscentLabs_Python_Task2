@@ -364,47 +364,49 @@ def menu_player(tui, start_in_menu):
         def show(self, view):
             super().show("playlists" if view == "lists" else view)
 
-        def items(self):
+        def _menu_items(self):
+            return [
+                ("Play / resume", self.play),
+                ("Choose a playlist", lambda: self.show("playlists")),
+                ("Import a playlist link", self.ask_link),
+                ("Search and play a song", self.ask_search),
+                ("Now playing / up next", lambda: self.show("queue")),
+                ("Lyrics", self.load_lyrics),
+                ("Related songs", self.load_related),
+                ("Artist radio", lambda: self.ask("Artist radio (blank for current artist): ", self.start_radio)),
+                ("Edit this playlist", lambda: self.show("edit")),
+                ("Listening stats", lambda: self.show("stats")),
+                ("Audio & settings", lambda: self.show("settings")),
+                ("Keys", self.open_help),
+                ("Save and quit", tui.QCoreApplication.quit),
+            ]
+
+        def _playlist_items(self):
+            current = self.e.prefs.get("list_name") or ""
+            out = [
+                (f"{'♪ ' if n == current else ''}{n}  ({len(self.songs_of(n))} songs)", lambda n=n: self.pick(n))
+                for n in sorted(self.saved_lists())
+            ]
+            return [
+                *out,
+                ("+ Import a playlist link", self.ask_link),
+                ("+ New empty playlist", self.ask_new),
+                ("Back", lambda: self.show("menu")),
+            ]
+
+        def _selected_playlist_items(self):
+            return [
+                ("Play from the start", self.play_picked),
+                ("Choose a song", self.browse),
+                ("Rename playlist", self.ask_rename),
+                ("Duplicate playlist", self.duplicate_picked),
+                ("Export playlist", self.ask_export),
+                ("Delete this playlist", self.ask_delete),
+                ("Back", lambda: self.show("playlists")),
+            ]
+
+        def _edit_items(self):
             e = self.e
-            if self.view == "menu":
-                return [
-                    ("Play / resume", self.play),
-                    ("Choose a playlist", lambda: self.show("playlists")),
-                    ("Import a playlist link", self.ask_link),
-                    ("Search and play a song", self.ask_search),
-                    ("Now playing / up next", lambda: self.show("queue")),
-                    ("Lyrics", self.load_lyrics),
-                    ("Related songs", self.load_related),
-                    ("Artist radio", lambda: self.ask("Artist radio (blank for current artist): ", self.start_radio)),
-                    ("Edit this playlist", lambda: self.show("edit")),
-                    ("Listening stats", lambda: self.show("stats")),
-                    ("Audio & settings", lambda: self.show("settings")),
-                    ("Keys", self.open_help),
-                    ("Save and quit", tui.QCoreApplication.quit),
-                ]
-            if self.view == "playlists":
-                current = e.prefs.get("list_name") or ""
-                out = [
-                    (f"{'♪ ' if n == current else ''}{n}  ({len(self.songs_of(n))} songs)", lambda n=n: self.pick(n))
-                    for n in sorted(self.saved_lists())
-                ]
-                return out + [
-                    ("+ Import a playlist link", self.ask_link),
-                    ("+ New empty playlist", self.ask_new),
-                    ("Back", lambda: self.show("menu")),
-                ]
-            if self.view == "playlist":
-                return [
-                    ("Play from the start", self.play_picked),
-                    ("Choose a song", self.browse),
-                    ("Rename playlist", self.ask_rename),
-                    ("Duplicate playlist", self.duplicate_picked),
-                    ("Export playlist", self.ask_export),
-                    ("Delete this playlist", self.ask_delete),
-                    ("Back", lambda: self.show("playlists")),
-                ]
-            if self.view == "settings":
-                return [*self.setting_rows(), ("Back", lambda: self.show("menu"))]
             shuf_label = "Unshuffle (restore original order)" if e.shuffled else "Shuffle (playback order only)"
             return [
                 ("Add a song", lambda: self.ask("Add song: ", self.add)),
@@ -420,6 +422,17 @@ def menu_player(tui, start_in_menu):
                 ("Back", lambda: self.show("menu")),
             ]
 
+        def items(self):
+            if self.view == "menu":
+                return self._menu_items()
+            if self.view == "playlists":
+                return self._playlist_items()
+            if self.view == "playlist":
+                return self._selected_playlist_items()
+            if self.view == "settings":
+                return [*self.setting_rows(), ("Back", lambda: self.show("menu"))]
+            return self._edit_items()
+
         def screen_lines(self):
             height = 20 + (len(tui.help_lines()) if self.help else len(self.items() if self.in_menu() else self.rows()))
             lines = self.lines(80, height)
@@ -430,7 +443,7 @@ def menu_player(tui, start_in_menu):
             tidy = [line for i, line in enumerate(lines) if line[0] or (i and lines[i - 1][0])]
             while tidy and not tidy[-1][0]:
                 tidy.pop()
-            return tidy + [("", False), (hint, False)]
+            return [*tidy, ("", False), (hint, False)]
 
         def command(self, line):
             if self.prompt:
@@ -566,11 +579,8 @@ def menu_player(tui, start_in_menu):
                 )
             return out
 
-        def lines(self, width, height):
-            if self.help or not self.in_menu():
-                return super().lines(width, height)
-            e, song, items = self.e, self.e.current(), self.items()
-            self.row = max(0, min(len(items) - 1, self.row))
+        def _header_lines(self, width, height):
+            e, song = self.e, self.e.current()
             title = {
                 "menu": "Main menu",
                 "playlists": "Choose a playlist",
@@ -587,6 +597,14 @@ def menu_player(tui, start_in_menu):
                 top += [f"{icon} {song.title}", self.progress(width), f"Next up: {self.next_up()}", ""]
             if height >= 5:
                 top.append(title)
+            return top
+
+        def lines(self, width, height):
+            if self.help or not self.in_menu():
+                return super().lines(width, height)
+            items = self.items()
+            self.row = max(0, min(len(items) - 1, self.row))
+            top = self._header_lines(width, height)
             bottom = self.footer(width, height)
             out = [(text, False) for text in top[:max(0, height - len(bottom) - 1)]]
             room = max(0, height - len(out) - len(bottom))
@@ -653,7 +671,7 @@ def line_menu(tui, opts):
 
 
 def open_in_console():
-    command = [sys.executable, os.path.abspath(__file__)] + sys.argv[1:]
+    command = [sys.executable, os.path.abspath(__file__), *sys.argv[1:]]
     print("The player is open in a new window. Close it or press q there to stop.")
     subprocess.call(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
 

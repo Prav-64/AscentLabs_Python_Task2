@@ -1,15 +1,13 @@
-import ctypes
 import logging
 import os
 import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from ctypes import wintypes
 from dataclasses import asdict
 from typing import Any, ClassVar
 
-from PySide6.QtCore import Property, QAbstractListModel, QElapsedTimer, QModelIndex, QObject, QPointF, Qt, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QElapsedTimer, QObject, QPointF, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QCursor, QFontDatabase, QGuiApplication, QKeySequence
 from PySide6.QtQml import QQmlPropertyMap
 
@@ -26,52 +24,17 @@ from pulse.library import FAVOURITES, clean_tracks, find_extreme, fold, matches,
 from pulse.links import is_link, normalize_link
 from pulse.lyrics_ctrl import LyricsController
 from pulse.signin import signed_in
-from pulse.util import (
-    artist_parts, blend, build_theme, cover_palette, eq_freqs, fallback_seed,
-    fmt_freq, fmt_time, hd_art, hex_rgba, is_profane,
-    only_links, resample_curve, theme_palette, track_hash,
-)
+from pulse.theme import blend, build_theme, cover_palette, fallback_seed, hex_rgba, theme_palette
+from pulse.track_model import TrackModel
+from pulse.util import artist_parts, eq_freqs, fmt_freq, fmt_time, hd_art, is_profane, only_links, resample_curve, track_hash
+from pulse.win_view import window_in_view
 
 SKIP = object()
+FONT_SCALE_MAP = dict(FONT_SCALES)
+DEFAULT_FONT_SCALE = FONT_SCALE_MAP[PREF_DEFAULTS["font_scale"]]
 
 log = logging.getLogger(__name__)
 
-
-class TrackModel(QAbstractListModel):
-    KEYS = ("title", "artist", "dur", "art", "explicit", "cached")
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.rows: list[dict] = []
-
-    def rowCount(self, parent=None):
-        return 0 if parent and parent.isValid() else len(self.rows)
-
-    def roleNames(self):
-        return {Qt.ItemDataRole.UserRole + i: key.encode() for i, key in enumerate(self.KEYS)}
-
-    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-        key = role - Qt.ItemDataRole.UserRole
-        return self.rows[index.row()][self.KEYS[key]] if index.isValid() and 0 <= key < len(self.KEYS) else None
-
-    def set_row(self, i, row):
-        self.rows[i] = row
-        self.dataChanged.emit(self.index(i), self.index(i))
-
-    def update(self, rows: list[dict]):
-        old, new = len(self.rows), len(rows)
-        if new < old:
-            self.beginRemoveRows(QModelIndex(), new, old - 1)
-            del self.rows[new:]
-            self.endRemoveRows()
-        for i, row in enumerate(rows[:len(self.rows)]):
-            if row != self.rows[i]:
-                self.rows[i] = row
-                self.dataChanged.emit(self.index(i), self.index(i))
-        if new > old:
-            self.beginInsertRows(QModelIndex(), old, new - 1)
-            self.rows.extend(rows[old:])
-            self.endInsertRows()
 
 class Core(QObject):
     listsChanged = Signal()
@@ -142,7 +105,6 @@ class Core(QObject):
         self._last_seed = None
         self._rel_cache, self._rel_pending = {}, None
         self._fft_key, self._fft_bins = None, None
-        self._user32 = None
         self._win = None
         self._search_timer = QTimer(self)
         self._search_timer.setSingleShot(True)
@@ -299,33 +261,7 @@ class Core(QObject):
     def _in_view(self):
         if self._win is None or self._win.title() != APP_NAME:
             self._win = next((w for w in QGuiApplication.topLevelWindows() if w.title() == APP_NAME), None)
-        window = self._win
-        if os.name != "nt" or not window:
-            return True
-        if window.visibility() in (window.Visibility.Minimized, window.Visibility.Hidden):
-            return False
-        if self._user32 is None:
-            u = ctypes.WinDLL("user32")
-            u.WindowFromPoint.argtypes, u.WindowFromPoint.restype = [wintypes.POINT], wintypes.HWND
-            u.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
-            u.GetForegroundWindow.restype = wintypes.HWND
-            self._user32 = u
-        user32 = self._user32
-        hwnd, rect = int(window.winId()), wintypes.RECT()
-        name = ctypes.create_unicode_buffer(64)
-        user32.GetClassNameW(wintypes.HWND(user32.GetForegroundWindow()), name, 64)
-        if not user32.IsIconic(hwnd) and name.value in ("XamlExplorerHostIslandWindow", "MultitaskingViewFrame", "TaskListThumbnailWnd"):
-            return True
-        if user32.IsIconic(hwnd) or not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-            return False
-        wide, tall = rect.right - rect.left - 25, rect.bottom - rect.top - 25
-        for col in range(5):
-            for row in range(5):
-                point = wintypes.POINT(rect.left + 12 + wide * col // 4, rect.top + 12 + tall * row // 4)
-                top = user32.WindowFromPoint(point)
-                if top and user32.GetAncestor(top, 2) == hwnd:
-                    return True
-        return False
+        return window_in_view(self._win)
 
     def _row(self, i, x):
         saved = self.e.cache.find(x.uid, x.video_id)
@@ -412,7 +348,7 @@ class Core(QObject):
                 r, g, b = seed
                 self._theme.update(accent=pick, accent_hi=blend(pick, "#ffffff", 0.2), tonal=blend(self._theme["bg"], pick, 0.3),
                                    on_accent="#101010" if r * 0.3 + g * 0.6 + b * 0.1 > 120 else "#ffffff")
-            self._theme.update(look, font=look["font_family"], k=dict(FONT_SCALES).get(look["font_scale"], dict(FONT_SCALES)[PREF_DEFAULTS["font_scale"]]))
+            self._theme.update(look, font=look["font_family"], k=FONT_SCALE_MAP.get(look["font_scale"], DEFAULT_FONT_SCALE))
             for key, value in self._theme.items():
                 self._look.insert(key, value)
             self.themeChanged.emit()
