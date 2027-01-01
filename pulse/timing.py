@@ -4,6 +4,7 @@ Predicts relative line durations from text features (blending a small trained
 2-layer MLP with per-script online Huber ridge regression) and adapts online
 from played songs including optional audio vocal/beat alignment parameters.
 """
+from dataclasses import dataclass, field
 import json
 import logging
 import math
@@ -11,6 +12,7 @@ import os
 import re
 import threading
 from statistics import median
+from typing import Any
 
 from pulse.config import DATA_DIR
 
@@ -25,10 +27,16 @@ PULL_GLOBAL = 18.0
 PULL_SCRIPT = 14.0
 HUBER_DELTA = 0.6
 DECAY = 0.995
+@dataclass
+class _TimingState:
+    model: dict[str, Any] | None = None
+    mlp_data: Any = False
+    cached_weights: dict[str, list[float]] = field(default_factory=dict)
+
+
 _lock = threading.Lock()
-_model = None
-_mlp_data = False
-_cached_weights: dict[str, list[float]] = {}
+_state = _TimingState()
+_cached_weights = _state.cached_weights
 
 _PAREN_RE = re.compile(r"\(([^)]*)\)")
 _CONTRACTION_RE = re.compile(r"['’](s|t|m|d|re|ve|ll)\b")
@@ -167,24 +175,22 @@ def mlp_features_14(line: str, stanza_end: bool, pos_frac: float, is_repeat: boo
 
 
 def _load_mlp():
-    global _mlp_data
-    if _mlp_data is False:
+    if _state.mlp_data is False:
         try:
             with open(MLP_PATH, encoding="utf-8") as f:
                 raw = json.load(f)
             if isinstance(raw, dict) and {"w1", "b1", "w2", "b2", "mean", "std"} <= raw.keys():
-                _mlp_data = raw
+                _state.mlp_data = raw
             else:
-                _mlp_data = None
+                _state.mlp_data = None
         except (OSError, ValueError):
-            _mlp_data = None
-    return _mlp_data
+            _state.mlp_data = None
+    return _state.mlp_data
 
 
 def reload_mlp():
-    global _mlp_data
     with _lock:
-        _mlp_data = False
+        _state.mlp_data = False
         _load_mlp()
 
 
@@ -222,15 +228,14 @@ def _compatible(data) -> bool:
 
 
 def _load() -> dict:
-    global _model
-    if _model is None:
+    if _state.model is None:
         try:
             with open(MODEL_PATH, encoding="utf-8") as f:
                 raw = json.load(f)
-            _model = {**_blank(), **raw} if _compatible(raw) else _blank()
+            _state.model = {**_blank(), **raw} if _compatible(raw) else _blank()
         except (OSError, ValueError):
-            _model = _blank()
-    return _model
+            _state.model = _blank()
+    return _state.model
 
 
 def _solve(a: list, b: list) -> list:

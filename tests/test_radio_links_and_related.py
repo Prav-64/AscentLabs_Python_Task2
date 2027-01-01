@@ -173,7 +173,7 @@ class TestArtistRadioAndLinks(unittest.TestCase):
             with open(old_path, "w", encoding="utf-8") as fh:
                 fh.write('{"toggle": [";"], "back10": ["H"]}')
             with patch.object(shortcuts, "KEYS_PATH", old_path):
-                shortcuts._loaded["stamp"] = None
+                shortcuts._loaded.stamp = None
                 loaded = shortcuts.bindings()
                 self.assertEqual(loaded["toggle"], ["Space"])
                 self.assertNotIn("back10", loaded)

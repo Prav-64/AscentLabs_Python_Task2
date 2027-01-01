@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 import os
 from typing import Any
 
@@ -45,7 +46,13 @@ RESERVED = ("Esc", "Return", "Enter", "Tab", "F5") + tuple("0123456789")
 SHIFTED = {"<": ",", ">": ".", "?": "/", "+": "="}
 ARROWS = {"Left": "←", "Right": "→", "Up": "↑", "Down": "↓"}
 
-_loaded: dict[str, Any] = {"stamp": None, "keys": {}}
+@dataclass
+class _KeyCache:
+    stamp: float | None = None
+    keys: dict[str, Any] = field(default_factory=dict)
+
+
+_loaded = _KeyCache()
 
 
 def bindings():
@@ -54,12 +61,12 @@ def bindings():
         stamp = os.path.getmtime(KEYS_PATH)
     except OSError:
         stamp = 0
-    if stamp != _loaded["stamp"]:
+    if stamp != _loaded.stamp:
         raw = read_json(KEYS_PATH, {}) if stamp else {}
         saved = raw if isinstance(raw, dict) and raw.get("_version") == KEYS_VERSION else {}
-        _loaded["keys"] = {action: list(saved.get(action, default)) for action, _, default in ACTIONS}
-        _loaded["stamp"] = stamp
-    return _loaded["keys"]
+        _loaded.keys = {action: list(saved.get(action, default)) for action, _, default in ACTIONS}
+        _loaded.stamp = stamp
+    return _loaded.keys
 
 
 def assign(action, name):
@@ -68,13 +75,13 @@ def assign(action, name):
     keys[action] = [name] if name else []
     os.makedirs(CACHE_DIR, exist_ok=True)
     write_json(KEYS_PATH, {"_version": KEYS_VERSION, **keys})
-    _loaded.update(stamp=None)
+    _loaded.stamp = None
 
 
 def restore():
     if os.path.exists(KEYS_PATH):
         os.remove(KEYS_PATH)
-    _loaded.update(stamp=None)
+    _loaded.stamp = None
 
 
 def show(action):

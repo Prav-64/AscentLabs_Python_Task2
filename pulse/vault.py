@@ -2,14 +2,22 @@ import ctypes
 import os
 import shutil
 import threading
+from dataclasses import dataclass
 
 from pulse.config import CACHE_DIR, COOKIES_PATH, DATA_DIR
 
 PATH = os.path.join(DATA_DIR, "cookies.dpapi")
 MARKER = os.path.join(DATA_DIR, "cookies.keyring")
-_memory = ""
-_broken = False
-_exists: bool | None = None
+
+
+@dataclass
+class _VaultState:
+    memory: str = ""
+    broken: bool = False
+    exists: bool | None = None
+
+
+_state = _VaultState()
 _lock = threading.Lock()
 LOGIN_COOKIES = ("LOGIN_INFO", "__Secure-3PSID", "SID")
 
@@ -33,8 +41,7 @@ def _dpapi(function: str, data: bytes) -> bytes:
 
 
 def save(text: str):
-    global _memory, _broken, _exists
-    _memory, _broken, _exists = text, False, True
+    _state.memory, _state.broken, _state.exists = text, False, True
     if os.name == "nt":
         with open(PATH + ".tmp", "wb") as f:
             f.write(_dpapi("CryptProtectData", text.encode()))
@@ -50,28 +57,29 @@ def save(text: str):
 
 
 def load() -> str:
-    global _memory, _broken
-    if not _memory and not _broken:
+    if not _state.memory and not _state.broken:
         try:
             if os.name == "nt":
                 with open(PATH, "rb") as f:
-                    _memory = _dpapi("CryptUnprotectData", f.read()).decode()
+                    _state.memory = _dpapi("CryptUnprotectData", f.read()).decode()
             elif os.path.isfile(MARKER):
                 import keyring
-                _memory = keyring.get_password("PulsePlayer", "cookies") or ""
+                _state.memory = keyring.get_password("PulsePlayer", "cookies") or ""
+        except FileNotFoundError:
+            _state.broken = True
+            return ""
         except Exception as exc:
             print(f"[Sign-in] {exc}")
-        _broken = not _memory
-    return _memory
+        _state.broken = not _state.memory
+    return _state.memory
 
 
 def exists() -> bool:
-    global _exists
-    if _memory:
+    if _state.memory:
         return True
-    if _exists is None:
-        _exists = os.path.isfile(PATH if os.name == "nt" else MARKER)
-    return _exists
+    if _state.exists is None:
+        _state.exists = os.path.isfile(PATH if os.name == "nt" else MARKER)
+    return _state.exists
 
 
 def has_login(text: str) -> bool:
@@ -92,12 +100,11 @@ def problem() -> str:
         return ""
     if not load():
         return "The saved sign-in can't be read on this PC."
-    return "" if has_login(_memory) else "YouTube has ended this sign-in."
+    return "" if has_login(_state.memory) else "YouTube has ended this sign-in."
 
 
 def clear():
-    global _memory, _broken, _exists
-    _memory, _broken, _exists = "", False, False
+    _state.memory, _state.broken, _state.exists = "", False, False
     if os.path.isfile(MARKER):
         try:
             import keyring

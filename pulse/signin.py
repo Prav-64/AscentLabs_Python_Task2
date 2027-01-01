@@ -1,4 +1,5 @@
 import base64
+from dataclasses import dataclass, field
 import json
 import os
 import shutil
@@ -74,8 +75,8 @@ def _read_cookies(browser: str) -> list[dict]:
         os.remove(port_file)
     proc = subprocess.Popen([browser, f"--user-data-dir={PROFILE}", "--headless=new", "--remote-debugging-port=0",
                              "--no-first-run", "--disable-gpu", "about:blank"])
-    _open[:] = [p for p in _open if p.poll() is None]
-    _open.append(proc)
+    _state.open_procs[:] = [p for p in _state.open_procs if p.poll() is None]
+    _state.open_procs.append(proc)
     try:
         for _ in range(200):
             try:
@@ -95,13 +96,18 @@ def _read_cookies(browser: str) -> list[dict]:
             proc.kill()
 
 
-_open: list = []
+@dataclass
+class _SigninState:
+    open_procs: list = field(default_factory=list)
+
+
+_state = _SigninState()
 _closing = threading.Event()
 
 
 def cancel():
     _closing.set()
-    running = [p for p in _open if p.poll() is None]
+    running = [p for p in _state.open_procs if p.poll() is None]
     for proc in running:
         proc.terminate()
         try:
@@ -121,8 +127,8 @@ def sign_in():
     try:
         window = subprocess.Popen([browser, f"--user-data-dir={PROFILE}", "--no-first-run", "--no-default-browser-check",
                                    "--disable-background-mode", "--new-window", LOGIN_URL])
-        _open[:] = [p for p in _open if p.poll() is None]
-        _open.append(window)
+        _state.open_procs[:] = [p for p in _state.open_procs if p.poll() is None]
+        _state.open_procs.append(window)
         try:
             window.wait(600)
         except subprocess.TimeoutExpired:

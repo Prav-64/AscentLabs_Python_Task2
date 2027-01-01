@@ -1,4 +1,5 @@
 import math
+from functools import lru_cache
 import numpy as np
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, QUrl, Slot
@@ -6,15 +7,11 @@ from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPainterPat
 from PySide6.QtQml import qmlRegisterType
 from PySide6.QtQuick import QQuickPaintedItem
 
-_registered = False
 
-
+@lru_cache(maxsize=1)
 def register():
-    global _registered
-    if not _registered:
-        qmlRegisterType(SwBackdrop, "Pulse", 1, 0, "SwBackdrop")
-        qmlRegisterType(SwViz, "Pulse", 1, 0, "SwViz")
-        _registered = True
+    qmlRegisterType(SwBackdrop, "Pulse", 1, 0, "SwBackdrop")
+    qmlRegisterType(SwViz, "Pulse", 1, 0, "SwViz")
 
 
 def _qcolor(hx: str, fallback: str = "#101014") -> QColor:

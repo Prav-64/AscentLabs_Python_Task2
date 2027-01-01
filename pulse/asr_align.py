@@ -14,6 +14,9 @@ import re
 import threading
 import time
 import unicodedata
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
 
 from pulse.config import CACHE_DIR
 from pulse.util import track_hash
@@ -31,8 +34,6 @@ def _default_model() -> str:
         return "base"
 
 
-MODEL_NAME = os.environ.get("PULSE_ASR_MODEL", "").strip() or "small"
-_MODEL_RESOLVED = False
 IDLE_UNLOAD_S = 90.0
 _WORD_RE = re.compile(r"[^\s\.,!?;:\"'`()\[\]{}<>/\\|—–…♪♫♬-]+")
 
@@ -61,23 +62,27 @@ _ARABIC_MAP = {
     "ه": "h", "ء": "", "ی": "i", "ي": "i", "ے": "e", "ة": "t",
 }
 
+@dataclass
+class _AsrState:
+    model: Any = None
+    model_info: str = ""
+    last_used: float = 0.0
+    unload_timer: threading.Timer | None = None
+    model_name: str = os.environ.get("PULSE_ASR_MODEL", "").strip() or "small"
+    model_resolved: bool = False
+
+
 _lock = threading.Lock()
-_model = None
-_model_info = ""
-_last_used = 0.0
-_unload_timer: threading.Timer | None = None
-_available_cache: bool | None = None
+_state = _AsrState()
 
 
+@lru_cache(maxsize=1)
 def available() -> bool:
-    global _available_cache
-    if _available_cache is None:
-        try:
-            import faster_whisper  # noqa: F401
-            _available_cache = True
-        except Exception:
-            _available_cache = False
-    return _available_cache
+    try:
+        import faster_whisper  # noqa: F401
+        return True
+    except Exception:
+        return False
 
 
 def cache_path(uid: str, plain_lyrics: str) -> str:
@@ -179,18 +184,17 @@ def _lower_thread_priority():
 
 
 def _unload_later():
-    global _model, _unload_timer
     with _lock:
-        if _model is not None and time.monotonic() - _last_used >= IDLE_UNLOAD_S - 1.0:
-            _model = None
-            _unload_timer = None
+        if _state.model is not None and time.monotonic() - _state.last_used >= IDLE_UNLOAD_S - 1.0:
+            _state.model = None
+            _state.unload_timer = None
             import gc
             gc.collect()
             log.info("unloaded whisper model to free VRAM/RAM")
-        elif _model is not None:
-            _unload_timer = threading.Timer(IDLE_UNLOAD_S, _unload_later)
-            _unload_timer.daemon = True
-            _unload_timer.start()
+        elif _state.model is not None:
+            _state.unload_timer = threading.Timer(IDLE_UNLOAD_S, _unload_later)
+            _state.unload_timer.daemon = True
+            _state.unload_timer.start()
 
 
 def _register_cuda_dlls():
@@ -212,19 +216,18 @@ def _register_cuda_dlls():
 
 
 def _get_model(force_cpu: bool = False):
-    global _model, _model_info, _last_used, _unload_timer, MODEL_NAME, _MODEL_RESOLVED
     with _lock:
-        _last_used = time.monotonic()
-        if _model is not None and not force_cpu:
-            return _model
-        if force_cpu and _model is not None and ":cpu:" in _model_info:
-            return _model
+        _state.last_used = time.monotonic()
+        if _state.model is not None and not force_cpu:
+            return _state.model
+        if force_cpu and _state.model is not None and ":cpu:" in _state.model_info:
+            return _state.model
         _register_cuda_dlls()
         from faster_whisper import WhisperModel
         import ctranslate2
-        if not _MODEL_RESOLVED:
-            MODEL_NAME = _default_model()
-            _MODEL_RESOLVED = True
+        if not _state.model_resolved:
+            _state.model_name = _default_model()
+            _state.model_resolved = True
         candidates = []
         if not force_cpu and ctranslate2.get_cuda_device_count() > 0:
             candidates += [("cuda", "float16"), ("cuda", "int8_float16"), ("cuda", "int8")]
@@ -232,15 +235,15 @@ def _get_model(force_cpu: bool = False):
         last_err = None
         for dev, ctype in candidates:
             try:
-                log.info("loading faster-whisper '%s' on %s (%s)", MODEL_NAME, dev, ctype)
-                _model = WhisperModel(MODEL_NAME, device=dev, compute_type=ctype, cpu_threads=max(1, min(4, (os.cpu_count() or 4) // 2)))
-                _model_info = f"{MODEL_NAME}:{dev}:{ctype}"
-                if _unload_timer is not None:
-                    _unload_timer.cancel()
-                _unload_timer = threading.Timer(IDLE_UNLOAD_S, _unload_later)
-                _unload_timer.daemon = True
-                _unload_timer.start()
-                return _model
+                log.info("loading faster-whisper '%s' on %s (%s)", _state.model_name, dev, ctype)
+                _state.model = WhisperModel(_state.model_name, device=dev, compute_type=ctype, cpu_threads=max(1, min(4, (os.cpu_count() or 4) // 2)))
+                _state.model_info = f"{_state.model_name}:{dev}:{ctype}"
+                if _state.unload_timer is not None:
+                    _state.unload_timer.cancel()
+                _state.unload_timer = threading.Timer(IDLE_UNLOAD_S, _unload_later)
+                _state.unload_timer.daemon = True
+                _state.unload_timer.start()
+                return _state.model
             except Exception as exc:
                 last_err = exc
                 log.warning("faster-whisper failed on %s/%s: %s", dev, ctype, exc)
@@ -275,8 +278,7 @@ def _pcm_to_16k_mono(raw_int16: bytes, rate: int = 48000):
 def transcribe_words(audio_16k, prompt: str = "", language: str | None = None, vad_filter: bool = False) -> tuple[list[tuple[float, float, str]], str]:
     def run_once(model):
         with _lock:
-            global _last_used
-            _last_used = time.monotonic()
+            _state.last_used = time.monotonic()
             segments, info = model.transcribe(
                 audio_16k,
                 language=language,
@@ -303,7 +305,7 @@ def transcribe_words(audio_16k, prompt: str = "", language: str | None = None, v
     try:
         return run_once(_get_model())
     except RuntimeError as exc:
-        if "cuda" in _model_info and any(k in str(exc).lower() for k in ("cublas", "cudnn", "cuda")):
+        if "cuda" in _state.model_info and any(k in str(exc).lower() for k in ("cublas", "cudnn", "cuda")):
             log.warning("CUDA runtime missing (%s); falling back to CPU int8", exc)
             return run_once(_get_model(force_cpu=True))
         raise
@@ -619,7 +621,7 @@ def align_audio_to_lyrics(raw_int16: bytes, plain_lyrics: str, duration: float, 
     meta = {
         "ok": ok,
         "cached": False,
-        "model": _model_info,
+        "model": _state.model_info,
         "lang": "+".join(dict.fromkeys(det_langs)),
         "asr_words": total_asr,
         "matched_words": len(matches),

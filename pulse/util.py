@@ -1,5 +1,6 @@
 import logging
 from bisect import bisect_right
+from dataclasses import dataclass, field
 import hashlib
 import http.client
 import json
@@ -184,7 +185,12 @@ class YtdlpLogger:
         if "JavaScript runtime" in msg or "challenge" in msg:
             print(f"[yt-dlp] {msg}")
 
-_written: dict = {}
+@dataclass
+class _WriteState:
+    written: dict = field(default_factory=dict)
+
+
+_write_state = _WriteState()
 _written_lock = threading.Lock()
 
 
@@ -194,14 +200,14 @@ def write_json(path: str, data, **options):
         text = json.dumps(data, **options)
         digest = hash(text)
         with _written_lock:
-            if os.path.exists(path) and _written.get(path) == (digest, os.stat(path).st_mtime_ns):
+            if os.path.exists(path) and _write_state.written.get(path) == (digest, os.stat(path).st_mtime_ns):
                 return
         with open(temp, "w", encoding="utf-8") as f:
             f.write(text)
         os.replace(temp, path)
         mtime = os.stat(path).st_mtime_ns
         with _written_lock:
-            _written[path] = (digest, mtime)
+            _write_state.written[path] = (digest, mtime)
     except OSError as exc:
         try:
             if os.path.exists(temp):

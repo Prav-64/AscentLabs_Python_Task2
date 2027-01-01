@@ -3,6 +3,7 @@ import http.client
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 
 from PySide6.QtCore import QRectF, Qt, QUrl
 from PySide6.QtGui import QBrush, QColor, QImage, QLinearGradient, QPainter
@@ -15,25 +16,30 @@ BLUR_SIZE = 14
 DOWNLOAD_TIMEOUT = 8
 MAX_ROUNDED_BYTES = 50 << 20
 
+@dataclass
+class _CoverState:
+    waiting: set[str] = field(default_factory=set)
+    trim_saves: int = 0
+    trim_bytes: int = -1
+
+
 downloads = ThreadPoolExecutor(max_workers=4, thread_name_prefix="covers")
-waiting: set[str] = set()
+_state = _CoverState()
+waiting = _state.waiting
 _lock = threading.Lock()
-_trim_saves = 0
-_trim_bytes = -1
 
 
 def _trim_rounded(added: int = 0):
-    global _trim_saves, _trim_bytes
     with _lock:
-        if _trim_bytes >= 0:
-            _trim_bytes += added
-            _trim_saves += 1
-            if _trim_saves < 16 and _trim_bytes <= MAX_ROUNDED_BYTES:
+        if _state.trim_bytes >= 0:
+            _state.trim_bytes += added
+            _state.trim_saves += 1
+            if _state.trim_saves < 16 and _state.trim_bytes <= MAX_ROUNDED_BYTES:
                 return
-        _trim_saves = 0
+        _state.trim_saves = 0
     if not os.path.isdir(ROUNDED_DIR):
         with _lock:
-            _trim_bytes = 0
+            _state.trim_bytes = 0
         return
     files = []
     total = 0
@@ -55,7 +61,7 @@ def _trim_rounded(added: int = 0):
             except OSError:
                 pass
     with _lock:
-        _trim_bytes = total
+        _state.trim_bytes = total
 
 
 def round_image(image, width, height, radius, soft):

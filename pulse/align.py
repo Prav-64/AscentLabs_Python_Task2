@@ -1,4 +1,5 @@
 """Lightweight pure-NumPy mid-side vocal/beat analyzer and monotonic DP lyric aligner."""
+from functools import lru_cache
 
 _NFFT = 512      # ~42.7 ms window at 12 kHz
 _HOP = 600       # 50 ms frame step -> 3600 frames for a 3-min song
@@ -8,7 +9,6 @@ _VOCAL_LO = int(round(280.0 * _NFFT / 12000.0))
 _VOCAL_HI = int(round(3600.0 * _NFFT / 12000.0))
 _BASS_LO = max(1, int(round(50.0 * _NFFT / 12000.0)))
 _BASS_HI = int(round(250.0 * _NFFT / 12000.0))
-_BANDS_CACHE = None
 
 DEFAULT_ALIGN = {
     "vocal_thresh": 0.40,
@@ -45,19 +45,22 @@ def _smooth(arr, k: int, np):
     return np.convolve(arr, ker, mode="same").astype(np.float32)
 
 
-def _log_bands(np):
-    global _BANDS_CACHE
-    if _BANDS_CACHE is None:
-        freqs = np.fft.rfftfreq(_NFFT, d=1.0 / 12000.0)
-        edges = np.geomspace(90.0, 5800.0, _NBANDS + 1)
-        masks = np.zeros((_NBANDS, freqs.size), dtype=np.float32)
-        for b in range(_NBANDS):
-            idx = np.where((freqs >= edges[b]) & (freqs < edges[b + 1]))[0]
-            if idx.size == 0:
-                idx = np.array([int(np.argmin(np.abs(freqs - 0.5 * (edges[b] + edges[b + 1]))))])
-            masks[b, idx] = 1.0 / idx.size
-        _BANDS_CACHE = masks
-    return _BANDS_CACHE
+@lru_cache(maxsize=1)
+def _log_bands_cached():
+    import numpy as np
+    freqs = np.fft.rfftfreq(_NFFT, d=1.0 / 12000.0)
+    edges = np.geomspace(90.0, 5800.0, _NBANDS + 1)
+    masks = np.zeros((_NBANDS, freqs.size), dtype=np.float32)
+    for b in range(_NBANDS):
+        idx = np.where((freqs >= edges[b]) & (freqs < edges[b + 1]))[0]
+        if idx.size == 0:
+            idx = np.array([int(np.argmin(np.abs(freqs - 0.5 * (edges[b] + edges[b + 1]))))])
+        masks[b, idx] = 1.0 / idx.size
+    return masks
+
+
+def _log_bands(_np):
+    return _log_bands_cached()
 
 
 def _norm_cols(mat, np, lo_q=10, hi_q=95):

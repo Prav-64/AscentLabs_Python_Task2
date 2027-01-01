@@ -16,7 +16,7 @@ class TestTiming(unittest.TestCase):
         self.path = os.path.join(self._tmp.name, "timing.json")
         self._patches = [
             patch.object(timing, "MODEL_PATH", self.path),
-            patch.object(timing, "_model", None),
+            patch.object(timing._state, "model", None),
             patch.object(timing, "_cached_weights", {}),
         ]
         for p in self._patches:

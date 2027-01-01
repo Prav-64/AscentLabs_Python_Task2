@@ -1,6 +1,8 @@
 import ctypes
 import os
 from ctypes import wintypes
+from dataclasses import dataclass
+from functools import lru_cache
 
 from PySide6.QtCore import QAbstractNativeEventFilter, QPoint, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QPolygon
@@ -43,25 +45,21 @@ class _PLACEMENT(ctypes.Structure):
                 ("ptMinPosition", wintypes.POINT), ("ptMaxPosition", wintypes.POINT), ("rcNormalPosition", wintypes.RECT)]
 
 
-_win_dlls: dict[str, object] = {}
-
-
+@lru_cache(maxsize=1)
 def _dlls():
-    if not _win_dlls:
-        u = ctypes.WinDLL("user32")
-        u.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-        u.DefWindowProcW.restype = ctypes.c_ssize_t
-        u.FillRect.argtypes = [wintypes.HDC, ctypes.c_void_p, ctypes.c_void_p]
-        u.GetForegroundWindow.restype = wintypes.HWND
-        u.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(_PLACEMENT)]
-        u.SetClassLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
-        u.SetClassLongPtrW.restype = ctypes.c_void_p
-        gdi = ctypes.WinDLL("gdi32")
-        gdi.CreateSolidBrush.restype = ctypes.c_void_p
-        gdi.DeleteObject.argtypes = [ctypes.c_void_p]
-        dwm = ctypes.WinDLL("dwmapi")
-        _win_dlls["u"], _win_dlls["gdi"], _win_dlls["dwm"] = u, gdi, dwm
-    return _win_dlls["u"], _win_dlls["gdi"], _win_dlls["dwm"]
+    u = ctypes.WinDLL("user32")
+    u.DefWindowProcW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    u.DefWindowProcW.restype = ctypes.c_ssize_t
+    u.FillRect.argtypes = [wintypes.HDC, ctypes.c_void_p, ctypes.c_void_p]
+    u.GetForegroundWindow.restype = wintypes.HWND
+    u.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(_PLACEMENT)]
+    u.SetClassLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+    u.SetClassLongPtrW.restype = ctypes.c_void_p
+    gdi = ctypes.WinDLL("gdi32")
+    gdi.CreateSolidBrush.restype = ctypes.c_void_p
+    gdi.DeleteObject.argtypes = [ctypes.c_void_p]
+    dwm = ctypes.WinDLL("dwmapi")
+    return u, gdi, dwm
 
 
 class Frame(QAbstractNativeEventFilter):
@@ -157,13 +155,19 @@ def fit(window, handle, u, frame):
     frame.check.start()
 
 
-_dress_cache: dict[str, object] = {"icon": None, "bg": None}
+@dataclass
+class _DressState:
+    icon: object = None
+    bg: object = None
+
+
+_dress_state = _DressState()
 
 
 def dress(window, theme, frame=None):
     icon_key = (theme["icon"], theme["accent"], theme["icon_path"])
-    if icon_key != _dress_cache["icon"]:
-        _dress_cache["icon"] = icon_key
+    if icon_key != _dress_state.icon:
+        _dress_state.icon = icon_key
         icon = make_icon(theme["icon"], theme["accent"], theme["icon_path"])
         QGuiApplication.setWindowIcon(icon)
         window.setIcon(icon)
@@ -171,9 +175,9 @@ def dress(window, theme, frame=None):
         icon.pixmap(256, 256).save(logo)
         window.setProperty("logo", "")
         window.setProperty("logo", QUrl.fromLocalFile(logo).toString())
-    if os.name != "nt" or theme["bg"] == _dress_cache["bg"]:
+    if os.name != "nt" or theme["bg"] == _dress_state.bg:
         return
-    _dress_cache["bg"] = theme["bg"]
+    _dress_state.bg = theme["bg"]
     if frame is not None:
         frame.set_bg(theme["bg"])
     hwnd = wintypes.HWND(int(window.winId()))
