@@ -269,9 +269,3 @@ def clean_prefs(prefs: dict, defaults: dict) -> dict:
             continue
         out[key] = value
     return out
-
-
-from pulse.theme import (  # noqa: E402, F401
-    blend, build_theme, cover_palette, extract_seed_color, fallback_seed,
-    hex_colorref, hex_rgba, hsv_hex, theme_palette,
-)

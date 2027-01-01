@@ -15,7 +15,7 @@ from pulse import covers
 from pulse.library import Track
 from pulse.lyrics import Lyrics, is_instrumental_text, looks_instrumental_title
 from pulse.lyrics_ctrl import LYRIC_MATCH, LyricsController
-from pulse.util import build_theme, hex_rgba, theme_palette
+from pulse.theme import build_theme, hex_rgba, theme_palette
 
 
 def _isolated_engine_env(td: str) -> dict:

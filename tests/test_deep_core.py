@@ -18,12 +18,11 @@ from pulse.limits import describe_range, is_valid_limit, parse_limit
 from pulse.localfiles import location_of, read_playlist, safe_name, write_m3u, write_titles
 from pulse.lyrics import Lyrics, _decode_caption_tracks, _prefer_lang
 from pulse.lyrics_ctrl import EMPTY_TTL, LyricsController
+from pulse.theme import extract_seed_color, hex_rgba
 from pulse.util import (
     eq_freqs,
-    extract_seed_color,
     fmt_bytes,
     fmt_time,
-    hex_rgba,
     only_links,
     parse_duration,
     parse_lrc,

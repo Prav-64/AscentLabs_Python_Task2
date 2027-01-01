@@ -10,7 +10,8 @@ from collections import OrderedDict
 from PIL import Image
 
 from pulse.config import EXPLICIT_CACHE_PATH, GENERIC_ARTISTS, PREFS_PATH, YTDLP_CACHE
-from pulse.util import artist_parts, extract_seed_color, number, track_hash
+from pulse.theme import extract_seed_color
+from pulse.util import artist_parts, number, track_hash
 from pulse.util import ERRORS
 
 log = logging.getLogger(__name__)

@@ -16,7 +16,8 @@ from pulse.config import PREF_DEFAULTS, DEFAULT_VOLUME, APP_UA, CACHE_DIR, CACHE
 from pulse.library import Track, load_tracks, open_name, save_tracks
 from pulse.media import MediaBridge
 from pulse.output import Player
-from pulse.util import clean_prefs, extract_seed_color, is_explicit_item, parse_duration, read_json, safe_urlopen, track_hash, write_json, hd_art
+from pulse.theme import extract_seed_color
+from pulse.util import clean_prefs, is_explicit_item, parse_duration, read_json, safe_urlopen, track_hash, write_json, hd_art
 from pulse.util import ERRORS
 
 log = logging.getLogger(__name__)

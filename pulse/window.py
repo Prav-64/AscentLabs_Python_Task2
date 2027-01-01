@@ -6,7 +6,7 @@ from PySide6.QtCore import QAbstractNativeEventFilter, QPoint, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap, QPolygon
 
 from pulse.config import CACHE_DIR
-from pulse.util import hex_colorref
+from pulse.theme import hex_colorref
 
 def make_icon(style, color, path):
     if style == "Custom" and os.path.isfile(path) and not QIcon(path).isNull():
