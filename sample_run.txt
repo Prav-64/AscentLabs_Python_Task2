@@ -1,0 +1,146 @@
+$ python cli.py --menu
+
+PULSE PLAYER  ·  My queue  ·  4 songs
+
+■ Canon in D
+0:00 ●───────────────────────────────────────────────────────────────────── 0:00
+Next up: Clair de Lune
+
+Main menu
+>  1. Play / resume
+   2. Choose a playlist
+   3. Import a playlist link
+   4. Search and play a song
+   5. Now playing / up next
+   6. Lyrics
+   7. Related songs
+   8. Artist radio
+   9. Edit this playlist
+  10. Listening stats
+  11. Audio & settings
+  12. Keys
+   0. Save and quit
+
+Type a number and press Enter · b back · p play/pause · j next · k previous · q quit
+> p
+>
+PULSE PLAYER  ·  My queue  ·  4 songs
+
+… Canon in D
+0:00 ●───────────────────────────────────────────────────────────────────── 3:00
+Next up: Clair de Lune
+
+Main menu
+>  1. Play / resume
+   2. Choose a playlist
+   3. Import a playlist link
+   4. Search and play a song
+   5. Now playing / up next
+   6. Lyrics
+   7. Related songs
+   8. Artist radio
+   9. Edit this playlist
+  10. Listening stats
+  11. Audio & settings
+  12. Keys
+   0. Save and quit
+
+Type a number and press Enter · b back · p play/pause · j next · k previous · q quit
+p
+>
+PULSE PLAYER  ·  My queue  ·  4 songs
+
+‖ Canon in D
+0:02 ●───────────────────────────────────────────────────────────────────── 4:48
+Next up: Clair de Lune
+
+Main menu
+>  1. Play / resume
+   2. Choose a playlist
+   3. Import a playlist link
+   4. Search and play a song
+   5. Now playing / up next
+   6. Lyrics
+   7. Related songs
+   8. Artist radio
+   9. Edit this playlist
+  10. Listening stats
+  11. Audio & settings
+  12. Keys
+   0. Save and quit
+
+Type a number and press Enter · b back · p play/pause · j next · k previous · q quit
+p
+>
+PULSE PLAYER  ·  My queue  ·  4 songs
+
+▶ Canon in D
+0:03 ●───────────────────────────────────────────────────────────────────── 4:48
+Next up: Clair de Lune
+
+Main menu
+>  1. Play / resume
+   2. Choose a playlist
+   3. Import a playlist link
+   4. Search and play a song
+   5. Now playing / up next
+   6. Lyrics
+   7. Related songs
+   8. Artist radio
+   9. Edit this playlist
+  10. Listening stats
+  11. Audio & settings
+  12. Keys
+   0. Save and quit
+
+Type a number and press Enter · b back · p play/pause · j next · k previous · q quit
+j
+>
+PULSE PLAYER  ·  My queue  ·  4 songs
+
+… Clair de Lune
+0:00 ●───────────────────────────────────────────────────────────────────── 5:11
+Next up: Gymnopedie No. 1
+
+Main menu
+>  1. Play / resume
+   2. Choose a playlist
+   3. Import a playlist link
+   4. Search and play a song
+   5. Now playing / up next
+   6. Lyrics
+   7. Related songs
+   8. Artist radio
+   9. Edit this playlist
+  10. Listening stats
+  11. Audio & settings
+  12. Keys
+   0. Save and quit
+
+Type a number and press Enter · b back · p play/pause · j next · k previous · q quit
+k
+>
+PULSE PLAYER  ·  My queue  ·  4 songs
+
+▶ Clair de Lune
+0:00 ●───────────────────────────────────────────────────────────────────── 5:11
+Next up: Gymnopedie No. 1
+
+Main menu
+>  1. Play / resume
+   2. Choose a playlist
+   3. Import a playlist link
+   4. Search and play a song
+   5. Now playing / up next
+   6. Lyrics
+   7. Related songs
+   8. Artist radio
+   9. Edit this playlist
+  10. Listening stats
+  11. Audio & settings
+  12. Keys
+   0. Save and quit
+
+Type a number and press Enter · b back · p play/pause · j next · k previous · q quit
+p
+>

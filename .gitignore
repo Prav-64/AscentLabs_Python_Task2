@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.desloppify/
+
+# Virtual environments
+.venv/
+.venv-wsl/
+venv/
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Runtime data, cache & secrets
+data/
+.cache/
+cookies.txt
+cookies.dpapi
+cookies.keyring
+.env
+*.env
+*.pem
+*.key
+
+# Temporary / generated media & logs
+*.part
+*.tmp
+*.log
+*.mp4
+*.zip

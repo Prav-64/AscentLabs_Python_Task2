@@ -1,0 +1,9 @@
+PySide6>=6.7
+yt-dlp
+ytmusicapi
+imageio-ffmpeg
+pillow
+numpy
+sounddevice
+pylibrb
+keyring; sys_platform != "win32"
