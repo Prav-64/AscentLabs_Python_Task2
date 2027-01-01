@@ -80,7 +80,7 @@ class TestArtistRadioAndLinks(unittest.TestCase):
             {"title": "Fake Match", "artist": "DVRST Tribute", "video_id": "3"},
             {"title": "Unrelated", "artist": "Other Artist", "video_id": "4"},
         ]
-        with patch("pulse.engine.save_tracks", side_effect=lambda tr, _n: saved.append(list(tr))):
+        with patch("pulse.engine_lists.save_tracks", side_effect=lambda tr, _n: saved.append(list(tr))), patch("pulse.engine.save_tracks", side_effect=lambda tr, _n: saved.append(list(tr))):
             eng.start_artist_radio("DVRST", candidates)
             self.assertEqual(eng.radio_artist, "DVRST")
             self.assertEqual({t.title for t in eng.playlist}, {"Close Eyes", "Still Breathing"})
@@ -109,7 +109,7 @@ class TestArtistRadioAndLinks(unittest.TestCase):
             "forget": lambda _s, uid, _th="": forgotten.append(uid),
         })()
         items = [{"title": "Close Eyes", "artist": "DVRST", "video_id": "1"}]
-        with patch("pulse.engine.save_tracks"):
+        with patch("pulse.engine_lists.save_tracks"), patch("pulse.engine.save_tracks"):
             eng.start_artist_radio("DVRST", items)
             eng.stop_artist_radio()
             self.assertEqual(forgotten, [Track("Close Eyes", "DVRST").uid])
@@ -134,7 +134,7 @@ class TestArtistRadioAndLinks(unittest.TestCase):
         eng.lists = lambda: {"Favourites": [{"title": "Song A", "artist": "Artist A", "uid": t1.uid}]}
         eng.current = lambda: t2
         eng.save_prefs = lambda: None
-        with patch("pulse.engine.save_tracks"):
+        with patch("pulse.engine_lists.save_tracks"), patch("pulse.engine.save_tracks"):
             eng.toggle_favourite()
         self.assertEqual(eng.playlist, [])
 

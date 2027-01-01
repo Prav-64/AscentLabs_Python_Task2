@@ -3,7 +3,7 @@ import os
 import threading
 import time
 
-from pulse import asr_align, timing
+from pulse import asr_align, lyrics_probe, timing
 from pulse.config import LYRIC_SOURCE_KEYS, RATE
 from pulse.lyrics import is_instrumental_text, looks_instrumental_title
 from pulse.util import is_profane, line_at, spread_lines, track_hash
@@ -212,65 +212,13 @@ class LyricsController:
                 self.e.root.after(0, clear_busy)
 
     def _hydrate_empty(self, t):
-        empty = self.empty_sources.setdefault(t.uid, set())
-        now = time.time()
-        for prov in LYRIC_SOURCE_KEYS[1:]:
-            hit = self.e.cache.get_lyrics(f"{t.uid}#{prov}")
-            if not hit or hit.get("match") != LYRIC_MATCH:
-                continue
-            if hit.get("empty"):
-                if now - hit.get("at", 0) < EMPTY_TTL:
-                    empty.add(prov)
-            else:
-                empty.discard(prov)
-        return empty
+        return lyrics_probe.hydrate_empty(self, t, LYRIC_MATCH, EMPTY_TTL)
 
     def _best_cached_auto(self, t):
-        cands = []
-        for prov in LYRIC_SOURCE_KEYS[1:]:
-            hit = self.e.cache.get_lyrics(f"{t.uid}#{prov}")
-            if hit and not hit.get("empty") and hit.get("match") == LYRIC_MATCH and (hit.get("lines") or hit.get("plain")):
-                cands.append(hit)
-        return max(cands, key=lambda d: self.e._score_lyrics(d, t), default=None)
+        return lyrics_probe.best_cached_auto(self, t, LYRIC_MATCH)
 
     def _probe_providers(self, t, req):
-        e = self.e
-        now = time.time()
-        missing = []
-        for prov in LYRIC_SOURCE_KEYS[1:]:
-            hit = e.cache.get_lyrics(f"{t.uid}#{prov}")
-            if hit and hit.get("match") == LYRIC_MATCH and (not hit.get("empty") or now - hit.get("at", 0) < EMPTY_TTL):
-                continue
-            missing.append(prov)
-        if not missing or e.stop_event.is_set():
-            return
-
-        def run():
-            for prov in missing:
-                if self.req != req or e.stop_event.is_set() or self.key != t.uid:
-                    return
-                try:
-                    found = e.fetch_lyrics(t, prov)
-                except Exception:
-                    log.debug("probe %s failed", prov, exc_info=True)
-                    continue
-                stamp = time.time()
-                if found and not found.get("_failed"):
-                    e.cache.put_lyrics(f"{t.uid}#{prov}", {**found, "match": LYRIC_MATCH, "at": stamp})
-                elif not found:
-                    e.cache.put_lyrics(
-                        f"{t.uid}#{prov}",
-                        {"lines": [], "plain": "", "source": "", "empty": True, "match": LYRIC_MATCH, "at": stamp},
-                    )
-
-                    def mark(p=prov):
-                        if self.key == t.uid:
-                            self.empty_sources.setdefault(t.uid, set()).add(p)
-                            self.on_refresh()
-
-                    e.root.after(0, mark)
-
-        e.probe_pool.submit(run)
+        lyrics_probe.probe_providers(self, t, req, LYRIC_MATCH, EMPTY_TTL)
 
     def fetch_for(self, t, source: str, force: bool = False):
         data = self.e.local_lyrics(t) if source == "Auto" else None

@@ -17,7 +17,7 @@ from typing import Any
 
 from pulse.asr_dp import (
     _WORD_RE, _align_sequence, _build_line_times, _consonants, _detect_langs,
-    _hint_latin_lang, _line_is_non_latin, _sim, skeleton,
+    _hint_latin_lang as _hint_latin_lang, _line_is_non_latin, _sim as _sim, skeleton,
 )
 from pulse.config import CACHE_DIR
 from pulse.util import track_hash
