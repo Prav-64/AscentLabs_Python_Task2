@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 class Engine(EngineListsMixin, Playback):
     eq_changed = None
 
-    def __init__(self):
+    def __init__(self, connect_sync: bool = True):
         self._favourites = None
         super().__init__()
         self.stats = Stats()
@@ -60,7 +60,6 @@ class Engine(EngineListsMixin, Playback):
         self.key_state = ctypes.WinDLL("user32").GetAsyncKeyState if os.name == "nt" else None
         for song in self.playlist[:12]:
             self.fetch_cover(song.uid, song.thumb)
-        threading.Thread(target=self._enrich_explicit_loop, daemon=True).start()
         self._queue_changed = self._closed = False
         self.shuffled = False
         self._unshuffled: list[Track] | None = None
@@ -80,7 +79,9 @@ class Engine(EngineListsMixin, Playback):
             self.prefs.pop(key, None)
         if self.prefs.get("render") in (OLD_NO_ACCELERATION, "Software"):
             self.prefs["render"] = NO_ACCELERATION
-        self.sync = Sync(self)
+        self.sync = Sync(self, connect=connect_sync)
+        if connect_sync:
+            threading.Thread(target=self._enrich_explicit_loop, daemon=True).start()
         jobs = [(150, self.tick), (100, self.sync.pump)]
         if self.bridge.active or self.key_state:
             jobs.append((75, self._poll_media_keys))

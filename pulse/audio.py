@@ -461,6 +461,9 @@ class Stretch:
                 proc.wait(timeout=2)
             except (OSError, subprocess.TimeoutExpired):
                 log.debug("ignored", exc_info=True)
-        except (OSError, ValueError, MemoryError):
+        except (OSError, ValueError, MemoryError) as exc:
             log.warning("audio filter stopped", exc_info=True)
+            feed = self.decoder.feed
+            with feed.lock:
+                feed.error = feed.error or str(exc)
         self.done = True

@@ -183,7 +183,7 @@ class YtdlpLogger:
     @staticmethod
     def warning(msg):
         if "JavaScript runtime" in msg or "challenge" in msg:
-            print(f"[yt-dlp] {msg}")
+            log.warning("yt-dlp: %s", msg)
 
 @dataclass
 class _WriteState:
@@ -214,14 +214,15 @@ def write_json(path: str, data, **options):
                 os.remove(temp)
         except OSError:
             pass
-        print(f"[Save] {path}: {exc}")
+        log.warning("save failed for %s: %s", path, exc)
+        raise
 
 def _set_aside(path: str):
     try:
         os.replace(path, f"{path}.{int(time.time())}.corrupt")
-        print(f"[Data] Damaged file set aside: {path}")
+        log.warning("damaged file set aside: %s", path)
     except OSError:
-        log.debug("ignored", exc_info=True)
+        log.debug("could not move corrupt file aside: %s", path, exc_info=True)
 
 def read_json(path: str, default):
     try:

@@ -338,6 +338,10 @@ class LyricsController:
             return
         if data and data.get("empty"):
             data = None
+        if not data and source == "Auto" and not offline:
+            best_cached = self._best_cached_auto(t)
+            if best_cached and (best_cached.get("lines") or (best_cached.get("plain") or "").strip()):
+                data = best_cached
         has_inbuilt = bool((data or {}).get("lines"))
         plain = ((data or {}).get("plain") or "").strip() if data else ""
         if not has_inbuilt and not plain:
@@ -361,17 +365,9 @@ class LyricsController:
         synced = sorted(synced, key=lambda x: x["t"])
         guessed = bool(synced) and (asr_now or not has_inbuilt)
         empty = self.empty_sources.setdefault(t.uid, set())
-        if not data:
-            if source == "Auto" and not offline:
-                best_cached = self._best_cached_auto(t)
-                if best_cached and (best_cached.get("lines") or (best_cached.get("plain") or "").strip()):
-                    data = best_cached
-                    has_inbuilt = bool(data.get("lines"))
-                    plain = (data.get("plain") or "").strip() if data else ""
-                    is_instr = not has_inbuilt and is_instrumental_text(plain)
-            elif source != "Auto" and not offline:
-                # Mark this source empty for this track without overwriting the user's global preference.
-                empty.add(source)
+        if not data and source != "Auto" and not offline:
+            # Mark this source empty for this track without overwriting the user's global preference.
+            empty.add(source)
         if data:
             empty.discard(source)
             empty.update(data.get("empty") or ())

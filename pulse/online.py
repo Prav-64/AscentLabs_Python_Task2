@@ -63,8 +63,6 @@ class Online(Lyrics, EngineBase):
         return False
 
     def _enrich_explicit_loop(self):
-        while not hasattr(self, "sync") and self.player.alive and not self.stop_event.is_set():
-            self.stop_event.wait(0.2)
         RETRY_SECS = 6 * 3600
         dirty_saves = 0
         while self.player.alive and not self.stop_event.is_set():

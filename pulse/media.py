@@ -29,8 +29,8 @@ class MediaBridge:
                 self.smtc.add_button_pressed(self._pressed)
                 self.active = True
                 return
-            except ERRORS as exc:
-                print(f"[Media Controls] {base} not usable: {exc}")
+            except (*ERRORS, ImportError) as exc:
+                log.warning("media controls %s not usable: %s", base, exc)
 
     def _pressed(self, _sender, args):
         button = self.media.SystemMediaTransportControlsButton

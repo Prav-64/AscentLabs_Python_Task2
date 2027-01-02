@@ -263,12 +263,16 @@ def _cmd_export(engine, opts, _color):
     target = os.path.abspath(opts.export)
     songs = engine.lists().get(name, [])
     ext = os.path.splitext(target)[1].lower()
-    if ext == ".m3u" or ext == ".m3u8":
-        write_m3u([(s, location_of(s)) for s in songs if location_of(s)], target)
-    elif ext == ".txt":
-        write_titles(songs, target)
-    else:
-        write_json(target, {"name": name, "tracks": songs}, indent=2, ensure_ascii=False)
+    try:
+        if ext == ".m3u" or ext == ".m3u8":
+            write_m3u([(s, location_of(s)) for s in songs if location_of(s)], target)
+        elif ext == ".txt":
+            write_titles(songs, target)
+        else:
+            write_json(target, {"name": name, "tracks": songs}, indent=2, ensure_ascii=False)
+    except OSError as exc:
+        print(f"Could not export playlist: {exc}")
+        return 1
     print(f"Exported '{name}' ({len(songs)} tracks) to {target}")
     return 0
 
@@ -325,8 +329,7 @@ def run_command_mode(opts) -> int:
     from pulse.engine import Engine
 
     color = _use_color(opts)
-    engine = Engine()
-    engine.sync.leader = None
+    engine = Engine(connect_sync=False)
     try:
         if opts.list:
             engine.open_list(opts.list, -1)

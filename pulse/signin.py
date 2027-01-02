@@ -65,6 +65,8 @@ def _ask_browser(port: int, path: str, method: str) -> dict:
                 if head[0] & 0x80:
                     reply = json.loads(message)
                     if reply.get("id") == 1:
+                        if "error" in reply:
+                            raise OSError(f"Browser error: {reply['error']}")
                         return reply["result"]
                     message = b""
 

@@ -96,16 +96,19 @@ class Peer:
 
 
 class Sync:
-    def __init__(self, engine):
+    def __init__(self, engine, connect: bool = True):
         self.e = engine
         self.inbox: queue.Queue = queue.Queue()
         self.peers: list[Peer] = []
-        self.server = self.leader = None
-        self.token = _token()
+        self.server = None
+        self.leader: Peer | None = None
+        self.token = _token() if connect else ""
         self.closed = False
-        self.last = {}
+        self.last: dict = {}
         self.seen_prefs = dict(engine.prefs)
         self.original = {}
+        if not connect:
+            return
         for name in COMMANDS:
             self._forward(name)
         for name in ("save_prefs", "save_playlist", "save_explicit_map", "elapsed"):
@@ -303,7 +306,7 @@ class Sync:
             self.original["save_prefs"](force=force)
             return
         changed = {k: v for k, v in self.e.prefs.items() if k not in OWN_PREFS and self.seen_prefs.get(k) != v}
-        if changed:
+        if changed and self.leader is not None:
             self.seen_prefs.update(changed)
             self.leader.send({"prefs": changed})
 

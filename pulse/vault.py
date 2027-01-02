@@ -1,10 +1,13 @@
 import ctypes
+import logging
 import os
 import shutil
 import threading
 from dataclasses import dataclass
 
 from pulse.config import CACHE_DIR, COOKIES_PATH, DATA_DIR
+
+log = logging.getLogger(__name__)
 
 PATH = os.path.join(DATA_DIR, "cookies.dpapi")
 MARKER = os.path.join(DATA_DIR, "cookies.keyring")
@@ -40,20 +43,32 @@ def _dpapi(function: str, data: bytes) -> bytes:
         kernel.LocalFree(out.data)
 
 
-def save(text: str):
-    _state.memory, _state.broken, _state.exists = text, False, True
-    if os.name == "nt":
-        with open(PATH + ".tmp", "wb") as f:
-            f.write(_dpapi("CryptProtectData", text.encode()))
-        os.replace(PATH + ".tmp", PATH)
-        return
-    try:
-        import keyring
-        keyring.set_password("PulsePlayer", "cookies", text)
-        with open(MARKER, "w"):
-            pass
-    except Exception:
-        print("[Sign-in] No system keychain: the sign-in lasts until the app closes")
+def save(text: str) -> bool:
+    with _lock:
+        _state.memory, _state.broken, _state.exists = text, False, True
+        if os.name == "nt":
+            temp = f"{PATH}.{os.getpid()}.{threading.get_ident()}.tmp"
+            try:
+                with open(temp, "wb") as f:
+                    f.write(_dpapi("CryptProtectData", text.encode()))
+                os.replace(temp, PATH)
+                return True
+            except OSError:
+                if os.path.exists(temp):
+                    try:
+                        os.remove(temp)
+                    except OSError:
+                        pass
+                raise
+        try:
+            import keyring
+            keyring.set_password("PulsePlayer", "cookies", text)
+            with open(MARKER, "w", encoding="utf-8"):
+                pass
+            return True
+        except Exception as exc:
+            log.warning("no system keychain (%s): sign-in lasts until the app closes", exc)
+            return False
 
 
 def load() -> str:
@@ -69,7 +84,7 @@ def load() -> str:
             _state.broken = True
             return ""
         except Exception as exc:
-            print(f"[Sign-in] {exc}")
+            log.warning("sign-in load failed: %s", exc)
         _state.broken = not _state.memory
     return _state.memory
 
@@ -105,13 +120,18 @@ def problem() -> str:
 
 def clear():
     _state.memory, _state.broken, _state.exists = "", False, False
+    marker_ok = True
     if os.path.isfile(MARKER):
         try:
             import keyring
             keyring.delete_password("PulsePlayer", "cookies")
         except Exception as exc:
-            print(f"[Sign-in] {exc}")
-    for path in (PATH, MARKER, COOKIES_PATH, COOKIES_PATH + ".tmp"):
+            marker_ok = False
+            log.warning("sign-in keyring delete failed: %s", exc)
+    paths = [PATH, PATH + ".tmp", COOKIES_PATH, COOKIES_PATH + ".tmp"]
+    if marker_ok:
+        paths.append(MARKER)
+    for path in paths:
         if os.path.isfile(path):
             os.remove(path)
 
@@ -121,5 +141,5 @@ def migrate():
     if os.path.isfile(COOKIES_PATH):
         with open(COOKIES_PATH, encoding="utf-8", errors="ignore") as f:
             lines = [x for x in f.read().splitlines() if "youtube.com" in x.split("\t")[0] or x.startswith("# ")]
-        save("\n".join(lines) + "\n")
-        os.remove(COOKIES_PATH)
+        if save("\n".join(lines) + "\n"):
+            os.remove(COOKIES_PATH)
