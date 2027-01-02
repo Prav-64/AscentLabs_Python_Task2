@@ -40,8 +40,9 @@ Item {
                 Timer { id: spShut; interval: 350; onTriggered: sp.open = false }
                 readonly property real head: rate_text.implicitWidth + 10
                 readonly property real pad: 12
+                readonly property real sliderW: Math.max(0, Math.min(172, win.mini ? 172 : parent.width - 152 * leftPane.u - 8) - 44 * leftPane.u - 18)
                 anchors.leftMargin: -pad
-                implicitHeight: 44 * leftPane.u; width: open ? Math.min(64 * leftPane.u + 172, parent.width - 132 * leftPane.u - 8) : head + pad; height: implicitHeight
+                implicitHeight: 44 * leftPane.u; width: open ? Math.min(head + pad + sliderW + 10, parent.width - 132 * leftPane.u - 8) : head + pad; height: implicitHeight
                 radius: 22 * win.round; color: open ? t.field : "transparent"; clip: true
                 Behavior on width { NumberAnimation { duration: 200 * win.an; easing.type: Easing.OutCubic } }
                 HoverHandler { id: sh }
