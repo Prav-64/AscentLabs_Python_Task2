@@ -69,7 +69,7 @@ Rectangle {
                             model: [["shuffle", s.shuffled ? "Unshuffle" : "Shuffle", s.shuffled ? "Restore original saved order" : "Shuffle queue (saved playlist unchanged)", "M3 7h3c5 0 7 10 12 10h3M3 17h3c5 0 7-10 12-10h3M18 4l3 3-3 3M18 14l3 3-3 3"],
                                     ["sort", "Sort", "Cycle sort: A–Z, Z–A, shortest, longest", "M7 4v16M3 16l4 4 4-4M13 6h8M13 12h6M13 18h4"],
                                     ["longest", "Find", "Cycle: longest title, shortest title, longest song, shortest song", "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"],
-                                    ["lists", "Playlists", "Save and open playlists", "M4 6h16M4 11h11M4 16h8M18 13v7M14.5 16.5h7"],
+                                    ["lists", "Playlists", "Save and open playlists", "M4 6h16M4 11h16M4 16h10M18 13.5v5l3.5-2.5z"],
                                     ["remove", "Remove", "Remove the typed song, or the current one", "M5 7h14M10 4h4M7 7l1 13h8l1-13"]]
                             Rectangle {
                                 readonly property bool lit: modelData[0] === "shuffle" && !!s.shuffled
