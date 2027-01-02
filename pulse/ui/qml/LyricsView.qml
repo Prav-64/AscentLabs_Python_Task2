@@ -8,7 +8,7 @@ ColumnLayout {
     property int pad: 12
     property bool finding: false
     property string findText: ""
-    readonly property string query: encodeURIComponent((s.title + " " + s.artist).trim())
+    readonly property string query: encodeURIComponent((s.title + " " + s.artist + " lyrics").trim())
     readonly property string findLow: findText.trim().toLowerCase()
     function jumpMatch(step) {
         if (!findLow) return
@@ -158,11 +158,7 @@ ColumnLayout {
                 )
                 if (srcChip.isLocal) items.push(["Remove pasted lyrics", "lyrics:clearpaste"])
                 items.push(
-                    ["Search LRCLIB", "url", "https://lrclib.net/search?q=" + view.query],
-                    ["Search Genius", "url", "https://genius.com/search?q=" + view.query],
-                    ["Search AZLyrics", "url", "https://search.azlyrics.com/search.php?q=" + view.query],
-                    ["Search Musixmatch", "url", "https://www.musixmatch.com/search/" + view.query],
-                    ["Search Google", "url", "https://www.google.com/search?q=" + view.query + "+lyrics"],
+                    ["Search lyrics", "url", "https://www.google.com/search?q=" + view.query],
                 )
                 var estH = items.length * 36 + 16
                 menu.show(items, p.x - 220, p.y - estH)
