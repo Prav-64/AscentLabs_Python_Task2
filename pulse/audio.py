@@ -8,7 +8,7 @@ import time
 from functools import lru_cache
 from typing import ClassVar
 
-from pulse.buffers import Feed as Feed, PcmFile, _RingPcm, close_decoder as _close_decoder, write_all
+from pulse.buffers import Feed as Feed, PcmFile, _RingPcm, close_decoder as _close_decoder, stop_proc, write_all
 from pulse.config import NO_WIN, PCM_RATE, RATE, ffmpeg_exe
 from pulse.eq_fir import _EQ_FFT, _EQ_HALF, _EQ_HOP, compile_eq_fir
 from pulse.util import eq_freqs
@@ -119,11 +119,10 @@ class Decoder:
                 proc = self._spawn(self._command(feed.local_path))
                 if proc:
                     self._read(proc)
-                    try:
-                        proc.kill()
-                        proc.wait(timeout=2)
-                    except (OSError, subprocess.TimeoutExpired):
-                        log.debug("ignored", exc_info=True)
+                    with self._proc_lock:
+                        if self.proc is proc:
+                            self.proc = None
+                    stop_proc(proc)
                 self.done = True
                 return
             early = False
@@ -139,11 +138,7 @@ class Decoder:
                 with self._proc_lock:
                     if self.proc is proc:
                         self.proc = None
-                try:
-                    proc.kill()
-                    proc.wait(timeout=2)
-                except (OSError, subprocess.TimeoutExpired):
-                    log.debug("ignored", exc_info=True)
+                stop_proc(proc)
                 while early and not (feed.done or feed.error or feed.cancel.is_set() or self.stop.is_set() or feed.version != version):
                     time.sleep(0.05)
                 if feed.version == version:
@@ -170,11 +165,7 @@ class Decoder:
                 with self._proc_lock:
                     if self.proc is proc:
                         self.proc = None
-                try:
-                    proc.kill()
-                    proc.wait(timeout=2)
-                except (OSError, subprocess.TimeoutExpired):
-                    log.debug("ignored", exc_info=True)
+                stop_proc(proc)
 
 
 class Stretch:
@@ -456,11 +447,7 @@ class Stretch:
             with self._proc_lock:
                 if self.proc is proc:
                     self.proc = None
-            try:
-                proc.kill()
-                proc.wait(timeout=2)
-            except (OSError, subprocess.TimeoutExpired):
-                log.debug("ignored", exc_info=True)
+            stop_proc(proc)
         except (OSError, ValueError, MemoryError) as exc:
             log.warning("audio filter stopped", exc_info=True)
             feed = self.decoder.feed

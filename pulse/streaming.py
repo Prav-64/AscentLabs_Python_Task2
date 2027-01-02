@@ -145,20 +145,24 @@ class Streaming(StreamingCacheMixin, Online):
     def _open_keepalive(self, url: str, headers: dict, conn_box: list):
         from urllib.parse import urlsplit
         parts = urlsplit(url)
+        scheme = parts.scheme.lower()
         host = parts.netloc
+        if scheme not in ("http", "https") or not host:
+            raise ValueError(f"Unsupported stream URL: {url!r}")
         path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
         conn, cur_host = conn_box[0], conn_box[1]
-        if conn is None or cur_host != (parts.scheme, host):
+        if conn is None or cur_host != (scheme, host):
             self._close_conn(conn_box)
-            cls = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
+            cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
             conn = cls(host, timeout=12)
-            conn_box[0], conn_box[1] = conn, (parts.scheme, host)
+            conn_box[0], conn_box[1] = conn, (scheme, host)
         conn.request("GET", path, headers={**headers, "Connection": "keep-alive"})
         return conn.getresponse()
 
     def _pull(self, link: dict, feed: Feed):
+        from urllib.parse import urljoin, urlsplit
         _, DownloadError, _ = _ytdlp()
-        got, total, fails = 0, 0, 0
+        got, total, fails, redirects = 0, 0, 0, 0
         url = link["url"]
         base_headers = dict(link.get("http_headers") or {})
         conn_box: list[Any] = [None, None]
@@ -175,8 +179,15 @@ class Streaming(StreamingCacheMixin, Online):
                     if reply.status in (301, 302, 303, 307, 308):
                         reply.read()
                         location = reply.headers.get("Location")
-                        if location:
-                            url = location
+                        if location and redirects < 5:
+                            next_url = urljoin(url, location)
+                            old_p, new_p = urlsplit(url), urlsplit(next_url)
+                            if new_p.scheme.lower() not in ("http", "https") or not new_p.netloc:
+                                raise ValueError(f"Unsupported redirect URL: {next_url!r}")
+                            if new_p.netloc != old_p.netloc or (old_p.scheme == "https" and new_p.scheme != "https"):
+                                base_headers = {k: v for k, v in base_headers.items() if k.lower() not in ("cookie", "authorization")}
+                            url = next_url
+                            redirects += 1
                             continue
                     if reply.status == 206:
                         total = int(reply.headers["Content-Range"].rsplit("/", 1)[1])

@@ -319,7 +319,8 @@ def predict_weights(words: list[str], rests: list[int], script: str = "global") 
 
 
 def vocal_model() -> dict | None:
-    mlp = _load_mlp()
+    with _lock:
+        mlp = _load_mlp()
     vm = mlp.get("vocal") if isinstance(mlp, dict) else None
     return vm if isinstance(vm, dict) else None
 
