@@ -395,7 +395,7 @@ class LyricsController:
             self.lines = ["No lyrics found."]
         if data:
             suffix = (
-                " (AI synced)" if (guessed and asr_now)
+                " (synced)" if (guessed and asr_now)
                 else " (timing aligned)" if (guessed and aligned_now)
                 else " (timing estimated)" if guessed
                 else ""
