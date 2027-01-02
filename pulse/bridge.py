@@ -1046,6 +1046,28 @@ class Core(QObject):
         self.e.toggle_favourite()
         self._lists_done()
 
+    @Slot(str)
+    def addCurrentToList(self, name):
+        track = self.e.current()
+        target = (name or "").strip()
+        if not track or not target:
+            return
+        from pulse.library import add_list, clean_tracks, save_tracks
+        lists = self.e.lists()
+        if target not in lists:
+            created = add_list(target, [asdict(track)])
+            self.e.notify(f"Saved to '{created}'")
+            self._lists_done()
+            return
+        existing = clean_tracks(lists[target])
+        if any(t.uid == track.uid for t in existing):
+            self.e.notify(f"Already in '{target}'")
+            return
+        existing.append(track)
+        save_tracks(existing, target)
+        self.e.notify(f"Added to '{target}'")
+        self._lists_done()
+
     @staticmethod
     def _paths(urls):
         urls = urls.toVariant() if hasattr(urls, "toVariant") else urls

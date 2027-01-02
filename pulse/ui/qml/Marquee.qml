@@ -3,7 +3,7 @@ import "."
 
 Item {
     id: mq
-    property string text; property real pt: 10; property bool bold: false; property color fg: win.t.text; property bool centered: false
+    property string text; property real pt: 10; property bool bold: false; property color fg: win.t.text; property bool centered: false; property bool alwaysScroll: false
     property real over: Math.max(0, label.implicitWidth - width)
     implicitHeight: label.implicitHeight; clip: true
     property int waiting: 1200
@@ -24,7 +24,7 @@ Item {
     }
     Connections {
         target: win
-        enabled: mq.over > 0 && mq.visible && s.playing
+        enabled: mq.over > 0 && mq.visible && (s.playing || mq.alwaysScroll)
         function onTick(dt) {
             mq.owed += dt
             if (mq.owed < (win.nogpu ? 0.048 : 0.016)) return

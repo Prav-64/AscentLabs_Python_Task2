@@ -98,7 +98,7 @@ ApplicationWindow {
     property bool overToast: false
     property var confirmBox: null
     // the queue reads the pointer position itself, so it has to be told when something is on top of it
-    readonly property bool covered: prefsBox.visible || aboutBox.visible || artistBox.visible || keyHelp.visible || plBox.visible || startBox.visible || nameBox.visible || sure.visible || menu.visible
+    readonly property bool covered: prefsBox.visible || aboutBox.visible || artistBox.visible || keyHelp.visible || plBox.visible || saveToPlBox.visible || startBox.visible || nameBox.visible || sure.visible || menu.visible
     // the live values while an edge is being dragged, saved on release
     property bool docking: false
     property string dockSide: "left"
@@ -243,6 +243,7 @@ ApplicationWindow {
     ConfirmDialog { id: sure }
     ContextMenu { id: menu }
     PlaylistDialog { id: plBox }
+    SaveToPlaylistDialog { id: saveToPlBox }
     NameDialog { id: nameBox }
     FileDialog { id: saveText; property string listName; property string kind; fileMode: FileDialog.SaveFile; defaultSuffix: kind === "m3u" ? "m3u8" : "txt"; nameFilters: [kind === "m3u" ? "M3U playlist (*.m3u8)" : "Text (*.txt)"]; onAccepted: core.exportAs(listName, kind, selectedFile) }
     FolderDialog { id: saveFolder; property string listName; property string kind; onAccepted: core.exportAs(listName, kind, selectedFolder) }

@@ -8,7 +8,7 @@ Item {
     readonly property bool ready: (win.nogpu ? rounded.status : img.status) === Image.Ready
     readonly property real dpr: Screen.devicePixelRatio
     readonly property int imgCap: ar.soft ? 96 : ar.detail
-    Image { id: img; anchors.fill: parent; clip: true; source: win.nogpu ? "" : ar.source; sourceSize: Qt.size(ar.imgCap, ar.imgCap); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true; visible: false; smooth: true; mipmap: true }
+    Image { id: img; anchors.fill: parent; clip: true; source: win.nogpu ? "" : ar.source; sourceSize: Qt.size(ar.imgCap, ar.imgCap); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: true; visible: false; smooth: true; mipmap: ar.detail > 128 }
     readonly property int boxW: Math.ceil(width * dpr / 8) * 8
     readonly property int boxH: Math.ceil(height * dpr / 8) * 8
     property int downloaded: 0

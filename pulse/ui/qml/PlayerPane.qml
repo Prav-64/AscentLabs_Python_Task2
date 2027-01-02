@@ -291,7 +291,7 @@ Item {
                 IconBtn {
                     id: layoutBtn
                     objectName: "layoutBtn"
-                    visible: win.wide
+                    visible: true
                     implicitWidth: 40 * leftPane.tu; implicitHeight: 44 * leftPane.tu
                     sz: 19 * leftPane.tu; line: true
                     readonly property var presets: win.canShelf
@@ -329,6 +329,17 @@ Item {
                     }
                 }
                 Item { visible: layoutBtn.visible; Layout.fillWidth: true; Layout.maximumWidth: 18 * leftPane.tu }
+                IconBtn {
+                    id: addToPlBtn
+                    objectName: "addToPlBtn"
+                    implicitWidth: 40 * leftPane.tu; implicitHeight: 44 * leftPane.tu
+                    sz: 21 * leftPane.tu; line: true
+                    d: "M3 6h12M3 11h12M3 16h8M17 13v6M14 16h6"
+                    c: t.muted
+                    tip: "Save current song to a playlist"
+                    onClicked: saveToPlBox.open()
+                }
+                Item { Layout.fillWidth: true; Layout.maximumWidth: 12 * leftPane.tu }
                 IconBtn { d: "M4 8h3l8 8h4M4 16h3l8-8h4M17 5.5l3 2.5-3 2.5M17 13.5l3 2.5-3 2.5"; line: true; sz: 24 * leftPane.tu; implicitWidth: 44 * leftPane.tu; implicitHeight: implicitWidth; c: s.shuffled ? t.accent : t.text; tip: s.shuffled ? "Unshuffle (restore saved order)" : "Shuffle queue (saved playlist unchanged)"; onClicked: core.act("shuffle") }
                 Item { Layout.fillWidth: true }
                 IconBtn { sz: 26 * leftPane.tu; implicitWidth: 44 * leftPane.tu; implicitHeight: implicitWidth; d: "M5 6h3v12H5zM19 6v12l-10-6z"; tip: "Previous song"; onClicked: core.act("prev") }
