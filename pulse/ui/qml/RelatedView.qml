@@ -12,8 +12,8 @@ ColumnLayout {
     spacing: 9
     RowLayout {
         spacing: 6
-        Marquee { Layout.leftMargin: 8; Layout.fillWidth: true; Layout.minimumWidth: 0
-            text: t.rel_menu === "Dropdown" ? "Click a song for options" : "Click: queue • Double-click: play • Right-click: next • Hold: menu"; pt: 8.5; fg: t.muted }
+        Txt { Layout.leftMargin: 8; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight
+            text: t.rel_menu === "Dropdown" ? "Click a song for options" : "Click: queue • Double-click: play • Right-click: next • Hold: menu"; pt: 8.5; color: t.muted }
         Chip { visible: core.related.length > 0; label: "Queue 5"; tip: "Add the top 5 suggestions to the queue."; onClicked: core.queueRelated(5) }
         Chip { label: "Refresh"; tip: "Load fresh suggestions."; onClicked: { view.replies = 0; core.act("related", 1) } }
     }

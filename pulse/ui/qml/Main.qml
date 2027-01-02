@@ -174,12 +174,14 @@ ApplicationWindow {
         property bool arranging: false
         Timer { id: arranged; interval: 340 * win.an + 40; onTriggered: main.arranging = false }
         readonly property var spots: {
-            var room = width - win.shelf - 12, at = 0, out = {}
-            var player = room * (win.dragPlayer >= 0 ? win.dragPlayer : t.player_share)
             var least = win.unit * 17
+            var rawSide = win.shelf > 0 ? win.shelf - 12 : 0
+            var sideW = rawSide > 0 ? Math.max(win.unit * 12, Math.min(rawSide, width - least * 2 - 24)) : 0
+            var room = width - (sideW > 0 ? sideW + 12 : 0), at = 0, out = {}
+            var player = room * (win.dragPlayer >= 0 ? win.dragPlayer : t.player_share)
             player = room >= least * 2 ? Math.max(least, Math.min(room - least, player)) : room / 2
             for (const name of win.order) {
-                var w = name === "side" ? win.shelf - 12 : name === "player" ? player : room - player
+                var w = name === "side" ? sideW : name === "player" ? player : room - player
                 out[name] = { x: at, w: w }
                 if (w > 0) at += w + 12
             }
