@@ -26,7 +26,7 @@ def ffmpeg_exe() -> str:
     import imageio_ffmpeg
     return imageio_ffmpeg.get_ffmpeg_exe()
 SPEEDS = tuple(round(0.5 + 0.05 * i, 2) for i in range(31))
-THEMES = ("Dynamic", "Expressive", "AMOLED", "Mono")
+THEMES = ("Dynamic", "Expressive", "AMOLED", "Midnight", "Soft", "Mono")
 VIZ_STYLES = ("Bars", "Dots", "Mirror", "Ribbon")
 AURA_MODES = ("Cover", "Glow", "Ambient")
 LYRIC_SOURCES = (
@@ -84,18 +84,14 @@ GRACE = 0.45
 CLIENTS = (None, ["tv", "android_vr", "ios"], ["mweb", "web_embedded", "android"])
 
 EQ_PRESETS: dict[str, list[float]] = {
-    "Flat": [0, 0, 0, 0, 0],
-    "Bass Boost": [5.5, 3.5, 0, -0.5, 0],
-    "Deep Bass": [7.0, 4.5, -0.5, -1.0, 0],
-    "Warm": [3.5, 2.0, 0.5, -0.5, -1.5],
-    "Vocal": [-1.5, 0.5, 4.0, 3.0, 0.5],
-    "Pop": [2.0, 1.0, 0, 2.5, 3.0],
-    "Electronic": [5.0, 2.5, -1.0, 2.0, 4.0],
-    "Rock": [4.0, 1.5, -1.0, 2.5, 3.5],
-    "Acoustic": [2.5, 1.0, 1.5, 2.0, 2.5],
-    "V-Shape": [4.5, 2.0, -2.0, 2.0, 4.5],
-    "Treble": [-0.5, 0, 1.0, 3.5, 5.0],
-    "Late Night": [3.0, 1.5, 0, -1.5, -2.5],
+    "Flat": [0.0, 0.0, 0.0, 0.0, 0.0],
+    "Bass Boost": [6.5, 3.5, 0.0, -0.5, 0.0],
+    "Warm": [3.0, 2.0, 0.5, -1.5, -3.5],
+    "Vocal": [-2.5, 0.0, 4.0, 3.0, -0.5],
+    "Acoustic": [2.0, 0.5, 1.5, 2.0, 3.0],
+    "Electronic": [6.0, 2.5, -2.0, 2.0, 5.0],
+    "Rock": [4.5, 1.5, -1.5, 3.5, 1.5],
+    "Bright": [-1.5, -0.5, 0.5, 3.5, 5.5],
 }
 
 DEFAULT_VOLUME = 0.7

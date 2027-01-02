@@ -110,9 +110,9 @@ ColumnLayout {
             label: busy ? "Syncing…" : "Sync"
             bg: busy || active ? t.tonal : t.field
             fg: busy || active ? t.on_tonal : t.muted
-            tip: busy ? "Matching lyrics to audio…"
-                : active ? "Synced for this song only. Click to use source timing."
-                : "Match lyrics to audio for this song."
+            tip: busy ? "Lining lyrics up with the audio…"
+                : active ? "Synced from the audio. Click to go back to source timing."
+                : "Line the lyrics up with the audio."
             onClicked: core.syncLyrics()
         }
         Chip {
@@ -150,7 +150,7 @@ ColumnLayout {
                 ]
                 if (t.lyric_follow && !s.isInstrumental) {
                     items.push([t.lyric_autoscroll ? "Turn off auto-scroll" : "Turn on auto-scroll", "lyrics:autoscroll"])
-                    items.push([s.lyricAiOn ? "Turn off sync (this song)" : "Sync lyrics (this song)", "lyrics:sync"])
+                    items.push([s.lyricAiOn ? "Turn off sync" : "Sync lyrics", "lyrics:sync"])
                 }
                 items.push(
                     ["Re-fetch current source", "lyrics:refetch"],

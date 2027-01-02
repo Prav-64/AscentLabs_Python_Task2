@@ -9,9 +9,9 @@ Column { width: parent.width; spacing: 0; visible: prefsBox.cat === 2
 
     Head { text: "Performance"; topPadding: 10; bottomPadding: 2 }
     Column { width: parent.width; spacing: 0
-        Pick { rowH: 40; title: "Effects quality"; key: "fx_quality"; tip: "High runs at " + (core.refreshHz || 60) + " Hz with full blur. Medium runs at " + halfHz + " Hz with lighter blur. Low caps at 30 FPS with full bar detail. Off turns off effects and animations."; names: core.options.fxQualities }
+        Pick { rowH: 40; title: "Effects quality"; key: "fx_quality"; tip: "High matches your screen (" + (core.refreshHz || 60) + " Hz). Medium runs at " + halfHz + " Hz with lighter blur. Low caps at 30 FPS with full bar detail. Off turns off effects and animations."; names: core.options.fxQualities }
         GraphicsPick { rowH: 40 }
-        Pick { rowH: 40; visible: fxOn; title: "Pause effects in background"; key: "bg_pause"; tip: "Stop effects and animations when minimised or covered. Audio keeps playing."; names: ["On", "Off"]; values: [true, false] }
+        Pick { rowH: 40; visible: fxOn; title: "Pause in background"; key: "bg_pause"; tip: "Smoothly fades effects down when minimised or covered. Audio keeps going."; names: ["On", "Off"]; values: [true, false] }
     }
 
     Item { visible: fxOn; width: 1; height: 6 }
@@ -51,9 +51,9 @@ Column { width: parent.width; spacing: 0; visible: prefsBox.cat === 2
     }
     Sections {
         rows: true; visible: fxOn && !!t.aura
-        Pick { rowH: 40; title: "Mode"; key: "aura_mode"; tip: "Cover glows around the art. Glow washes the window. Ambient lights the edges subtly."; names: core.options.auraModes }
-        Dial { rowH: 40; title: "Intensity"; key: "aura_gain"; tip: "Brightness and reach of the aura light."; lo: 0.2; hi: 1.5 }
+        Pick { rowH: 40; title: "Mode"; key: "aura_mode"; tip: "Cover glows behind the art. Glow washes the whole window. Ambient adds a soft edge light."; names: core.options.auraModes }
+        Dial { rowH: 40; title: "Intensity"; key: "aura_gain"; tip: "How bright and far the glow reaches."; lo: 0.2; hi: 1.5 }
 
-        Pick { rowH: 40; title: "Smoothness"; key: "aura_smooth"; tip: "How gently light follows volume changes. Off reacts right away."; names: ["Off", "Low", "Med", "High"]; values: [0, 0.06, 0.12, 0.2] }
+        Pick { rowH: 40; title: "Smoothness"; key: "aura_smooth"; tip: "How gently the glow follows loud hits. Off reacts right away."; names: ["Off", "Low", "Med", "High"]; values: [0, 0.06, 0.12, 0.2] }
     }
 }

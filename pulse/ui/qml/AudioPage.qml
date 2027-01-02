@@ -78,8 +78,8 @@ Column { id: eqTab; width: parent.width; spacing: 14; visible: prefsBox.cat === 
     }
     Sections {
         rows: true
-        Pick { title: "Block E songs"; key: "block_explicit"; tip: "Skip tracks marked explicit (E)."; names: ["On", "Off"]; values: [true, false] }
-        Pick { title: "Volume protection (max 80%)"; key: "vol_guard"; tip: "Cap output at 80%."; names: ["On", "Off"] }
+        Pick { title: "Block E songs"; key: "block_explicit"; tip: "Skip tracks marked explicit (E) and dim them in your lists."; names: ["On", "Off"]; values: [true, false] }
+        Pick { title: "Volume cap (80%)"; key: "vol_guard"; tip: "Keep output capped at 80% to save your ears."; names: ["On", "Off"] }
     }
     RowLayout { width: parent.width; spacing: 12
         Txt { text: eqTab.bandCount + " bands"; pt: 9.2; font.bold: true; color: t.accent; Layout.preferredWidth: 64 }
@@ -147,9 +147,8 @@ Column { id: eqTab; width: parent.width; spacing: 14; visible: prefsBox.cat === 
             tip: "Auto checks YouTube and LRCLIB first, then captions and lyrics.ovh. Empty sources are skipped."
             cycle: true; names: kept.map(i => allNames[i]); values: kept.map(i => allVals[i])
         }
-        Pick { title: "Synced lyric follow"; key: "lyric_follow"; tip: "Highlight the active line along with the song. Turning this off disables auto-scroll and AI sync."; names: ["On", "Off"]; values: [true, false] }
-        Pick { visible: !!t.lyric_follow; title: "Auto-scroll lyrics"; key: "lyric_autoscroll"; tip: "Keep the active line centered. Pauses automatically while you scroll manually."; names: ["On", "Off"]; values: [true, false] }
-        Txt { visible: !!t.lyric_follow; width: parent.width; wrapMode: Text.Wrap; pt: 8.6; color: t.muted; topPadding: 6; text: "AI lyric sync runs automatically only when a song has untimed lyrics, and resets between songs." }
+        Pick { title: "Follow lyrics"; key: "lyric_follow"; tip: "Highlight the active line as the song plays. Turning this off also turns off auto-scroll and lyric sync."; names: ["On", "Off"]; values: [true, false] }
+        Pick { visible: !!t.lyric_follow; title: "Auto-scroll"; key: "lyric_autoscroll"; tip: "Keep the current line centered. Pauses when you scroll yourself."; names: ["On", "Off"]; values: [true, false] }
     }
     }
 }

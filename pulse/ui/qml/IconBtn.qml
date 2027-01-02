@@ -7,7 +7,7 @@ Rectangle {
     property string tip: ""
     signal clicked
     readonly property bool hot: a.containsMouse
-    implicitWidth: 44; implicitHeight: 44; radius: (width / 2) * win.round; color: a.containsMouse ? win.t.field : "transparent"
+    implicitWidth: 44; implicitHeight: 44; radius: (Math.min(width, height) / 2) * win.round; color: a.containsMouse ? win.t.field : "transparent"
     scale: a.pressed ? 0.9 : 1
     Behavior on scale { NumberAnimation { duration: 80 } }
     Behavior on color { ColorAnimation { duration: 100 } }

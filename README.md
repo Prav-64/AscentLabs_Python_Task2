@@ -19,10 +19,10 @@ A music player for your desktop and terminal.
 - Plays YouTube Music, SoundCloud, direct links, playlist links and local files.
 - Playlists you can import and export (JSON, M3U8, TXT or audio files), favourites and artist radio.
 - Search your queue and online from one box, and browse related songs.
-- Synced lyrics with in-lyrics search. You can paste your own, or turn on AI sync to match them to the audio.
-- Speed control from 0.5x to 2.0x without changing pitch, a 5 to 10 band equalizer with 12 presets, and an 80% volume cap.
-- Listening stats: time, plays, streak, top songs and top artists.
-- Four themes, a visualizer, aura lighting and a CPU-only graphics option.
+- Synced lyrics with search inside lyrics. Paste your own, or hit Sync to line them up with the audio on CPU.
+- Pitch-preserving speed from 0.5x to 2.0x, a 5 to 10 band equalizer with 8 presets, and an 80% volume cap.
+- Listening stats: time, plays, streak, top songs, and top artists.
+- Six theme modes (Dynamic, Expressive, AMOLED, Midnight, Soft, Mono), a visualizer, aura lighting, and a CPU-only graphics option.
 - Full window, compact window and mini player.
 - The desktop app and terminal player stay in sync when both are open.
 
@@ -53,8 +53,8 @@ A music player for your desktop and terminal.
 
 **Lyrics:**
 [Spanish](screenshots/lyrics-intl.png) ·
-[Hindi, AI sync off](screenshots/lyrics-mortals.png) ·
-[Hindi, AI sync on](screenshots/lyrics-mortals-timed.png)
+[Hindi, untimed](screenshots/lyrics-mortals.png) ·
+[Hindi, synced](screenshots/lyrics-mortals-timed.png)
 
 **Settings:**
 [appearance](screenshots/settings-theme.png) ·
@@ -105,7 +105,7 @@ Extras:
 
 - Linux may need PortAudio, xcb-cursor, and venv first: `sudo apt install libportaudio2 libxcb-cursor0 libpulse0 python3-venv`.
 - Install [Deno](https://deno.com) or Node.js if some YouTube links fail to load.
-- For AI lyric sync: `pip install faster-whisper`. On NVIDIA GPUs also add `nvidia-cublas-cu12 nvidia-cudnn-cu12`.
+- For exact audio-to-lyrics sync (works on CPU, no GPU needed): `pip install faster-whisper`. It picks `tiny` on lighter CPUs (4 cores or fewer) and `base` on faster ones — set `PULSE_ASR_MODEL=tiny` to force the smallest model. On NVIDIA GPUs you can optionally add `nvidia-cublas-cu12 nvidia-cudnn-cu12`.
 
 ## Tests
 
@@ -158,8 +158,8 @@ Song not found: Not A Real Song
 
 In **Auto** mode Pulse checks YouTube Music, LRCLIB, YouTube captions and lyrics.ovh, then picks the best match.
 
-- **Follow** highlights and scrolls with the song.
-- **AI sync** times the lines from the audio itself. It stays on until you turn it off.
+- **Follow** highlights and scrolls with the song. Turning it off also turns off auto-scroll and lyric sync.
+- **Sync** lines untimed lyrics up with the audio directly on your CPU (runs when **Follow** is on).
 - **More (⋮) > Paste lyrics** saves lyrics from your clipboard. Pasted lyrics load first from then on.
 
 ## Keyboard Shortcuts
@@ -185,7 +185,7 @@ You can change these in **Settings > Shortcuts**. They apply to the desktop app 
 | Problem | What to do |
 |---|---|
 | Keys type into search instead of controlling playback | Press `Esc` or click outside the search box |
-| High GPU use on a large screen | **Settings > Effects & Graphics > Effects quality**: pick Medium or Low |
+| High CPU/GPU use on a large screen | **Settings > Effects & Graphics > Effects quality**: pick Medium or Low |
 | Missing lyrics | **More (⋮) > Re-fetch current source**, or paste your own |
 | A song won't play | Run `pip install -U yt-dlp ytmusicapi` and check Deno or Node.js is installed |
 | Blank or slow window | **Settings > Effects & Graphics > Graphics**: pick No acceleration (CPU) |
@@ -194,5 +194,5 @@ You can change these in **Settings > Shortcuts**. They apply to the desktop app 
 
 - No analytics and no account needed. Playlists, stats and pasted lyrics stay in `data/`. Settings and cached audio stay in `.cache/`.
 - Built with [Qt for Python](https://doc.qt.io/qtforpython-6/), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ytmusicapi](https://github.com/sigma67/ytmusicapi), [LRCLIB](https://lrclib.net), [lyrics.ovh](https://lyrics.ovh), [Rubber Band](https://breakfastquay.com/rubberband/) (`pylibrb`), [FFmpeg](https://ffmpeg.org) (`imageio-ffmpeg`), Pillow, NumPy, sounddevice and keyring.
-- A personal, non-commercial project. Not affiliated with YouTube, Google, SoundCloud, Apple, LRCLIB or lyrics.ovh. No audio files are included. Artwork and lyrics belong to their owners.
-- [GPL-3.0](LICENSE). Made by Prav64.
+- Personal project, not affiliated with YouTube, Google, SoundCloud, Apple, LRCLIB or lyrics.ovh. No audio files are included — covers and lyrics belong to their owners.
+- [GPL-3.0](LICENSE). Built by Prav64 because I wanted a lightweight player that does what I actually use.

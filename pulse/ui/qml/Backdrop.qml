@@ -16,7 +16,7 @@ Item {
     readonly property real rise: Math.max(10, Math.min(reach, room * 0.95))
     readonly property real tuck: Math.max(boxW + 2 * reach, boxH + 2 * rise) / 64
     readonly property real corner: 18 * win.round * (auraNode.shown ? auraNode.art.scale : 1)
-    readonly property real bgSat: t.theme_mode === "Mono" ? -1.0 : t.theme_mode === "Expressive" ? 0.55 : t.theme_mode === "AMOLED" ? 0.42 : 0.25
+    readonly property real bgSat: t.theme_mode === "Mono" ? -1.0 : t.theme_mode === "Soft" ? -0.35 : t.theme_mode === "Midnight" ? -0.18 : t.theme_mode === "Expressive" ? 0.55 : t.theme_mode === "AMOLED" ? 0.42 : 0.25
 
     // cached static blurred cover — never re-runs MultiEffect while aura animates
     Item {

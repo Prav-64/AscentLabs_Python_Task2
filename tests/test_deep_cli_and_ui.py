@@ -109,8 +109,8 @@ assert rc == 0
 # --eq list / valid / invalid
 rc, out = capture("--eq", "list", "--json")
 assert rc == 0 and "Bass Boost" in json.loads(out)
-rc, out = capture("--eq", "deep bass")
-assert rc == 0 and "Deep Bass" in out
+rc, out = capture("--eq", "electronic")
+assert rc == 0 and "Electronic" in out
 rc, out = capture("--eq", "bogus preset")
 assert rc == 1 and "Unknown EQ preset" in out
 

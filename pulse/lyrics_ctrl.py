@@ -127,7 +127,7 @@ class LyricsController:
             self.on_change("state")
 
         def push_lines(aligned, suffix, toast=""):
-            if not aligned or req != self.req or self.key != uid:
+            if not aligned or req != self.req or self.key != uid or not self.e.pref("lyric_follow"):
                 return
             self.times = [x["t"] for x in aligned]
             self.lines = [x["text"] for x in aligned] + ([source_label + suffix] if source_label else [])
@@ -148,6 +148,8 @@ class LyricsController:
         dispatched = False
         pcm = None
         try:
+            if not self.e.pref("lyric_follow") or req != self.req or self.key != uid:
+                return
             if want_asr:
                 cached = asr_align.load_cached(uid, plain)
                 if cached:
@@ -156,30 +158,30 @@ class LyricsController:
                     def apply_cached():
                         if self.asr_req == req:
                             self.asr_busy = False
-                        if req == self.req and self.key == uid:
+                        if req == self.req and self.key == uid and self.e.pref("lyric_follow"):
                             self.asr_done_uid = uid
-                            push_lines(cached, " (AI synced)")
+                            push_lines(cached, " (synced)")
 
                     self.e.root.after(0, apply_cached)
                     return
 
             # Copy PCM once on the worker thread so the UI thread never stalls on 30-40 MB buffers.
             pcm = dec.pcm[0:len(dec.pcm)]
-            if not pcm:
+            if not pcm or not self.e.pref("lyric_follow"):
                 return
 
-            if want_np and req == self.req and self.key == uid:
+            if want_np and req == self.req and self.key == uid and self.e.pref("lyric_follow"):
                 aligned_np = spread_lines(plain, dur, audio_pcm=pcm)
                 if aligned_np:
                     self.e.root.after(
                         0,
-                        lambda a=aligned_np: None if self.asr_done_uid == uid else push_lines(a, " (timing aligned)"),
+                        lambda a=aligned_np: None if (self.asr_done_uid == uid or not self.e.pref("lyric_follow")) else push_lines(a, " (timing aligned)"),
                     )
 
-            if want_asr and req == self.req and self.key == uid:
+            if want_asr and req == self.req and self.key == uid and self.e.pref("lyric_follow"):
                 aligned_asr, meta = asr_align.align_audio_to_lyrics(pcm, plain, dur, uid=uid, rate=RATE)
                 fallback = None
-                if not aligned_asr and not self.synced and req == self.req and self.key == uid:
+                if not aligned_asr and not self.synced and req == self.req and self.key == uid and self.e.pref("lyric_follow"):
                     fallback = spread_lines(plain, dur, audio_pcm=pcm)
                 pcm = None
                 dispatched = True
@@ -187,12 +189,12 @@ class LyricsController:
                 def apply_asr(res=aligned_asr, info=meta, fb=fallback):
                     if self.asr_req == req:
                         self.asr_busy = False
-                    if req != self.req or self.key != uid:
+                    if req != self.req or self.key != uid or not self.e.pref("lyric_follow"):
                         self.on_refresh()
                         return
                     if res:
                         self.asr_done_uid = uid
-                        push_lines(res, " (AI synced)", "" if info.get("cached") else "Lyrics synced with AI")
+                        push_lines(res, " (synced)", "" if info.get("cached") else "Lyrics lined up with the audio")
                     elif fb:
                         push_lines(fb, " (timing aligned)")
                     else:
@@ -270,7 +272,7 @@ class LyricsController:
     def _reset_for_load(self, t, source: str, same_song: bool) -> int:
         self.req += 1
         if not same_song:
-            # AI sync is per-song and never persists across track changes.
+            # Keep lyric sync strictly per-song.
             self.ai_uid = ""
             if self.e.prefs.get("lyric_guess"):
                 self.e.prefs["lyric_guess"] = False

@@ -14,9 +14,9 @@ Popup {
                 Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Pulse Player"; pt: 17; font.bold: true }
                 Txt { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: "Version 1.0  •  Made by Prav64"; pt: 9; color: win.t.muted }
                 Item { width: 1; height: 4 }
-                AboutCard { title: "Responsible use"; body: "For personal use only. Pulse Player is not affiliated with or endorsed by YouTube, Google, SoundCloud, Apple or LRCLIB. Streaming or saving audio through unofficial tools may break a service’s terms, and may break copyright law where you live. Only save what you have the right to. Music, artwork and lyrics belong to their owners." }
-                AboutCard { title: "Signing in"; body: "Using your YouTube account with third-party tools can get the account restricted. A spare account is safer." }
-                AboutCard { title: "No warranty"; body: "Provided as is. You use it at your own risk." }
+                AboutCard { title: "Just so you know"; body: "Personal project — not tied to or endorsed by YouTube, Google, SoundCloud, Apple, or LRCLIB. Streaming or saving audio through unofficial tools can go against a service’s terms or local copyright rules, so only save stuff you have the right to. Songs, covers, and lyrics belong to their owners." }
+                AboutCard { title: "Signing in"; body: "Connecting a YouTube account to a third-party app can get it flagged. If you need age-restricted songs, a spare account is safer." }
+                AboutCard { title: "No warranty"; body: "Provided as is — use it at your own risk." }
                 AboutCard { title: "Open-source software"; body: "Qt / PySide6 (LGPLv3, GPL or commercial)\nyt-dlp (Unlicense)\nytmusicapi (MIT)\nimageio-ffmpeg (BSD-2; its FFmpeg build has its own GPL/LGPL terms)\npylibrb and Rubber Band (GPL)\nPillow (MIT-CMU)\nNumPy (BSD-3)\nsounddevice (MIT)\nkeyring (MIT)" }
                 AboutCard { title: "Services"; body: "Lyrics from YouTube Music, LRCLIB, YouTube captions and lyrics.ovh. Explicit tags checked with YouTube Music and iTunes Search." }
             } }

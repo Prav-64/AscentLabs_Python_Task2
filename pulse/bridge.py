@@ -441,15 +441,15 @@ class Core(QObject):
             self.e.prefs["lyric_guess"] = False
             self.e.pref_ver += 1
             self._lyrics.reset_key()
-            self.e.notify("AI lyric sync turned off for this song")
+            self.e.notify("Lyric sync turned off")
         else:
             self._lyrics.ai_uid = t.uid
             self._lyrics.asr_uid = ""
             self._lyrics.asr_done_uid = ""
             if asr_align.available():
-                self.e.notify("AI lyric sync started for this song")
+                self.e.notify("Lining lyrics up with the audio…")
             else:
-                self.e.notify("AI timing estimate on (install faster-whisper for full sync)")
+                self.e.notify("Using quick timing (install faster-whisper for exact sync)")
         self.refresh()
 
     def later(self, work, done):
@@ -926,6 +926,10 @@ class Core(QObject):
             if not value:
                 self.e.prefs["lyric_guess"] = False
                 self._lyrics.ai_uid = ""
+                self._lyrics.asr_uid = ""
+                self._lyrics.asr_done_uid = ""
+                self._lyrics.asr_busy = False
+                self._lyrics.asr_req += 1
                 self._lyrics.clear_line()
         elif key == "lyric_guess":
             self._lyrics.reset_key()

@@ -228,7 +228,7 @@ class Player:
             cur = self._base_sec + played * self.speed
             now = time.monotonic()
             if cur > self._pos + (now - self._read_at) * self.speed + 1.5:
-                self._base_sec -= cur - self._pos
+                self._base_sec = max(0.0, self._base_sec - (cur - self._pos))
                 cur = self._pos
             self._read_at = now
             if cur > self._pos:
@@ -263,11 +263,16 @@ class Player:
             offset, sec, speed = self._marks[-1]
         else:
             offset, sec, speed = 0, self._base_sec, self.speed
-        return sec + (self._written - offset) / PCM_RATE * speed
+        raw = sec + (self._written - offset) / PCM_RATE * speed
+        if self.started and not self.paused:
+            lo = max(0.0, self._pos - 0.1)
+            hi = self._pos + max(0.6, 0.6 * max(self.speed, self.want, 1.0))
+            return max(lo, min(hi, raw))
+        return max(0.0, raw)
 
     def _switch(self, stream, speed):
         # queued buffers play out untouched, the first new one is blended with what would have followed
-        sec = self._queued_sec()
+        sec = max(self._pos - 0.1 if self.started else 0.0, self._queued_sec())
         buf = self._buffer()[0]
         self._fade = bytes(buf[self._read:self._read + _WM_BUF])
         if self.stream:
@@ -366,6 +371,7 @@ class Player:
                         self._next_open_at = time.monotonic() + 0.1
                         self._close_winmm()
                         self._open_gen += 1
+                        self._wm_reset_stream(self._pos)
                         break
                     self._in_flight[i] = True
                     self._read += n

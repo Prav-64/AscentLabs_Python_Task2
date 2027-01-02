@@ -30,9 +30,12 @@ def _default_model() -> str:
         return env
     try:
         import ctranslate2
-        return "small" if ctranslate2.get_cuda_device_count() > 0 else "base"
+        if ctranslate2.get_cuda_device_count() > 0:
+            return "small"
     except Exception:
-        return "base"
+        pass
+    # Keep CPU runs snappy on low-end laptops (tiny ~75 MB vs base ~145 MB).
+    return "tiny" if (os.cpu_count() or 2) <= 4 else "base"
 
 
 IDLE_UNLOAD_S = 90.0
@@ -141,21 +144,24 @@ def _get_model(force_cpu: bool = False):
             return _state.model
         if force_cpu and _state.model is not None and ":cpu:" in _state.model_info:
             return _state.model
-        _register_cuda_dlls()
         from faster_whisper import WhisperModel
         import ctranslate2
+        has_cuda = not force_cpu and ctranslate2.get_cuda_device_count() > 0
+        if has_cuda:
+            _register_cuda_dlls()
         if not _state.model_resolved:
             _state.model_name = _default_model()
             _state.model_resolved = True
         candidates = []
-        if not force_cpu and ctranslate2.get_cuda_device_count() > 0:
+        if has_cuda:
             candidates += [("cuda", "float16"), ("cuda", "int8_float16"), ("cuda", "int8")]
         candidates += [("cpu", "int8")]
+        threads = max(1, min(4, (os.cpu_count() or 2) - 1))
         last_err = None
         for dev, ctype in candidates:
             try:
                 log.info("loading faster-whisper '%s' on %s (%s)", _state.model_name, dev, ctype)
-                _state.model = WhisperModel(_state.model_name, device=dev, compute_type=ctype, cpu_threads=max(1, min(4, (os.cpu_count() or 4) // 2)))
+                _state.model = WhisperModel(_state.model_name, device=dev, compute_type=ctype, cpu_threads=threads)
                 _state.model_info = f"{_state.model_name}:{dev}:{ctype}"
                 if _state.unload_timer is not None:
                     _state.unload_timer.cancel()
@@ -194,18 +200,44 @@ def _pcm_to_16k_mono(raw_int16: bytes, rate: int = 48000):
     return np.interp(x_new, x_old, mono).astype(np.float32)
 
 
+def _trim_edges(audio_16k, sr: int = 16000):
+    """Trim leading and trailing silence in pure NumPy so CPU Whisper skips dead intros/outros."""
+    import numpy as np
+    hop = sr // 20  # 50 ms windows
+    n_win = audio_16k.size // hop
+    if n_win < 40:
+        return audio_16k, 0.0
+    frames = audio_16k[:n_win * hop].reshape(n_win, hop)
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    peak = float(np.max(rms))
+    if peak < 1e-4:
+        return audio_16k, 0.0
+    active = np.flatnonzero(rms >= max(0.008, peak * 0.04))
+    if active.size == 0:
+        return audio_16k, 0.0
+    pad = 10  # 0.5 s breathing room on each edge
+    i0 = max(0, int(active[0]) - pad)
+    i1 = min(n_win, int(active[-1]) + 1 + pad)
+    if i0 <= 4 and i1 >= n_win - 4:
+        return audio_16k, 0.0
+    return audio_16k[i0 * hop:i1 * hop], (i0 * hop) / float(sr)
+
+
 def transcribe_words(audio_16k, prompt: str = "", language: str | None = None, vad_filter: bool = False) -> tuple[list[tuple[float, float, str]], str]:
+    trimmed, offset_s = _trim_edges(audio_16k)
+
     def run_once(model):
         with _lock:
             _state.last_used = time.monotonic()
             segments, info = model.transcribe(
-                audio_16k,
+                trimmed,
                 language=language,
                 initial_prompt=prompt or None,
                 word_timestamps=True,
                 condition_on_previous_text=False,
                 vad_filter=vad_filter,
                 beam_size=1,
+                best_of=1,
                 temperature=0.0,
                 repetition_penalty=1.1,
                 no_repeat_ngram_size=3,
@@ -218,7 +250,7 @@ def transcribe_words(audio_16k, prompt: str = "", language: str | None = None, v
                 for w in (seg.words or []):
                     txt = (w.word or "").strip()
                     if txt and w.end >= w.start:
-                        words.append((float(w.start), float(w.end), txt))
+                        words.append((float(w.start) + offset_s, float(w.end) + offset_s, txt))
             return words, getattr(info, "language", "") or ""
 
     try:

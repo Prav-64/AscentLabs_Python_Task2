@@ -124,6 +124,12 @@ def theme_palette(colors: list[str], mode: str = "Dynamic", vivid: float = 0.65,
         elif mode == "AMOLED":
             s = min(0.96, max(0.22, s) * (0.85 + 0.45 * v)) if s >= 0.06 else 0.0
             val = max(0.88, min(1.0, val * 1.12 + 0.08))
+        elif mode == "Midnight":
+            s = min(0.72, s * (0.50 + 0.35 * v)) if s >= 0.06 else 0.0
+            val = max(0.72, min(0.92, val * 0.92 + 0.06))
+        elif mode == "Soft":
+            s = min(0.48, s * (0.34 + 0.24 * v)) if s >= 0.06 else 0.0
+            val = max(0.78, min(0.93, val * 0.90 + 0.10))
         else:
             s = min(0.88, s * (0.65 + 0.45 * v))
             val = max(0.74, min(0.96, val))
@@ -138,6 +144,49 @@ def build_theme(rgb: tuple[int, int, int], vivid: float = 0.65, mode: str = "Dyn
     grey = s < 0.08
     if grey:
         v = 0.0
+    if mode == "Midnight":
+        surf_h = 0.62
+        surf_s = 0.30 + 0.16 * v
+        acc_s = 0.0 if grey else min(0.68, max(0.28, sat * (0.75 + 0.30 * v)))
+        acc_v = 0.84 + 0.12 * v
+        bg_v, card_v, field_v = 0.072, 0.118, 0.172
+        return {
+            "bg": hsv_hex(surf_h, surf_s * 0.95, bg_v),
+            "card": hsv_hex(surf_h, surf_s, card_v),
+            "field": hsv_hex(surf_h, surf_s * 1.05, field_v),
+            "hover": hsv_hex(surf_h, surf_s * 1.05, field_v + 0.058),
+            "line": hsv_hex(surf_h, surf_s * 0.85, field_v + 0.095),
+            "accent": "#c8d6f5" if grey else hsv_hex(h, acc_s, acc_v),
+            "accent_hi": "#e5edff" if grey else hsv_hex(h, acc_s * 0.78, min(1.0, acc_v + 0.07)),
+            "on_accent": "#101622" if grey else hsv_hex(h, acc_s * 0.65, 0.10),
+            "tonal": hsv_hex(surf_h if grey else h, 0.22 if grey else acc_s * 0.65, 0.24),
+            "tonal_hi": hsv_hex(surf_h if grey else h, 0.22 if grey else acc_s * 0.65, 0.32),
+            "on_tonal": "#eef2fb" if grey else hsv_hex(h, acc_s * 0.14, 0.96),
+            "text": "#eef1f8",
+            "muted": "#b4bdd2",
+            "dim": "#7f89a1",
+        }
+    if mode == "Soft":
+        base_s = 0.0 if grey else (0.06 + 0.12 * v) * max(0.35, s)
+        acc_s = 0.0 if grey else min(0.52, sat * (0.55 + 0.30 * v))
+        bg_v, card_v, field_v = 0.105, 0.148, 0.200
+        acc_v = 0.86 + 0.08 * v
+        return {
+            "bg": hsv_hex(h, base_s * 0.8, bg_v),
+            "card": hsv_hex(h, base_s, card_v),
+            "field": hsv_hex(h, base_s * 1.05, field_v),
+            "hover": hsv_hex(h, base_s * 1.05, field_v + 0.052),
+            "line": hsv_hex(h, base_s * 0.75, field_v + 0.085),
+            "accent": "#dedae3" if grey else hsv_hex(h, acc_s, acc_v),
+            "accent_hi": "#f2eff5" if grey else hsv_hex(h, acc_s * 0.75, min(1.0, acc_v + 0.06)),
+            "on_accent": "#1a181e",
+            "tonal": hsv_hex(h, 0.0 if grey else acc_s * 0.55, 0.26),
+            "tonal_hi": hsv_hex(h, 0.0 if grey else acc_s * 0.55, 0.33),
+            "on_tonal": "#f2f0f4",
+            "text": "#f1eff4",
+            "muted": "#beb9c6",
+            "dim": "#8c8696",
+        }
     # A grey has no real hue (it reads as 0, which is red), so keep it neutral in every mode.
     if grey or mode == "Mono":
         base_s = acc_s = 0.0

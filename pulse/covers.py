@@ -130,7 +130,7 @@ def download_and_round(source, path, width, height, radius, soft, on_ready):
         on_ready(source)
 
 
-def _make_backdrop(image, blur, bg_hex, surface, mono=False):
+def _make_backdrop(image, blur, bg_hex, surface, mono=False, mode="Dynamic"):
     if image.isNull():
         return QImage()
     # shrink twice for a quick soft blur on the cpu
@@ -140,7 +140,7 @@ def _make_backdrop(image, blur, bg_hex, surface, mono=False):
     left = (small.width() - size) // 2
     top = (small.height() - size) // 2
     small = small.copy(left, top, size, size)
-    if mono:
+    if mono or mode == "Mono":
         small = small.convertToFormat(QImage.Format.Format_Grayscale8)
     out = small.scaled(96, 96, Qt.AspectRatioMode.IgnoreAspectRatio,
                        Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
@@ -148,7 +148,12 @@ def _make_backdrop(image, blur, bg_hex, surface, mono=False):
     painter = QPainter(out)
     painter.setPen(Qt.PenStyle.NoPen)
     glass = surface == "Glass"
-    a0, a1, a2 = (138, 178, 220) if glass else (168, 198, 232)
+    if mode in ("Midnight", "Soft"):
+        a0, a1, a2 = (165, 200, 232) if glass else (192, 218, 240)
+    elif mode == "AMOLED":
+        a0, a1, a2 = (170, 210, 242) if glass else (198, 224, 246)
+    else:
+        a0, a1, a2 = (138, 178, 220) if glass else (168, 198, 232)
     grad = QLinearGradient(0, 0, 0, 96)
     grad.setColorAt(0.0, QColor(bg.red(), bg.green(), bg.blue(), a0))
     grad.setColorAt(0.5, QColor(bg.red(), bg.green(), bg.blue(), a1))
@@ -170,11 +175,11 @@ def _open_image_source(source: str) -> QImage:
     return QImage()
 
 
-def _backdrop_worker(source, path, blur, bg_hex, surface, on_ready, mono=False):
+def _backdrop_worker(source, path, blur, bg_hex, surface, on_ready, mono=False, mode="Dynamic"):
     saved = False
     try:
         img = _open_image_source(source)
-        result = _make_backdrop(img, blur, bg_hex, surface, mono=mono)
+        result = _make_backdrop(img, blur, bg_hex, surface, mono=mono, mode=mode)
         if not result.isNull():
             os.makedirs(ROUNDED_DIR, exist_ok=True)
             part = f"{path}.{threading.get_ident()}.part.png"
@@ -196,7 +201,7 @@ def backdrop_file(source, blur, bg_hex, surface, on_ready, mode="Dynamic"):
     if not source:
         return ""
     mono = mode == "Mono"
-    key = f"bg|{source}|{round(float(blur), 2)}|{bg_hex}|{surface}|{int(mono)}"
+    key = f"bg|{source}|{round(float(blur), 2)}|{bg_hex}|{surface}|{mode}"
     path = os.path.join(ROUNDED_DIR, hashlib.md5(key.encode(), usedforsecurity=False).hexdigest() + ".png")
     if os.path.exists(path):
         return QUrl.fromLocalFile(path).toString()
@@ -204,7 +209,7 @@ def backdrop_file(source, blur, bg_hex, surface, on_ready, mode="Dynamic"):
         if path in waiting:
             return ""
         waiting.add(path)
-    downloads.submit(_backdrop_worker, source, path, float(blur), bg_hex, surface, on_ready, mono)
+    downloads.submit(_backdrop_worker, source, path, float(blur), bg_hex, surface, on_ready, mono, mode)
     return ""
 
 

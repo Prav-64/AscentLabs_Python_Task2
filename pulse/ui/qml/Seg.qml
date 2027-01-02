@@ -19,7 +19,7 @@ Rectangle {
         Behavior on pos { NumberAnimation { duration: 160 * win.an; easing.type: Easing.OutCubic } } }
     Row { x: 3; height: parent.height
         Repeater { model: sg.names
-            Txt { width: (sg.width - 6) / sg.names.length; height: sg.height; horizontalAlignment: Text.AlignHCenter; text: modelData; pt: 9.2; fontSizeMode: Text.HorizontalFit; minimumPointSize: 6; font.bold: true
+            Txt { width: (sg.width - 6) / sg.names.length; height: sg.height; leftPadding: 6; rightPadding: 6; horizontalAlignment: Text.AlignHCenter; text: modelData; pt: 9.2; fontSizeMode: Text.HorizontalFit; minimumPointSize: 7; font.bold: true
                 color: index === sg.at ? win.t.on_tonal : win.t.muted
                 Press {
                     property point from

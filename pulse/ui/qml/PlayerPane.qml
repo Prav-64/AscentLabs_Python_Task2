@@ -26,7 +26,7 @@ Item {
             Layout.leftMargin: win.mini ? 8 : win.edge; Layout.rightMargin: win.mini ? 8 : win.edge
             implicitHeight: win.mini ? 60 : 44 * leftPane.u
             readonly property real iconW: 44 * leftPane.u
-            readonly property real menuW: 36 * leftPane.u
+            readonly property real menuW: 44 * leftPane.u
             readonly property real rightW: (refreshBtn.visible ? iconW : 0) + menuW
             readonly property real availW: win.mini
                 ? width - 56 - 12 - 8 - rightW - (iconW + 18) - 64
@@ -298,7 +298,7 @@ Item {
                     id: layoutBtn
                     objectName: "layoutBtn"
                     visible: true
-                    implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu
+                    implicitWidth: 40 * leftPane.tu; implicitHeight: 40 * leftPane.tu
                     sz: 19 * leftPane.tu; line: true
                     readonly property string mode: t.layout_btn || "Smart"
                     readonly property string winState: win.mini ? "Mini" : win.wide ? "Wide" : "Compact"
@@ -367,9 +367,9 @@ Item {
                     }
                 }
                 Item { Layout.fillWidth: true }
-                IconBtn { d: "M4 8h3l8 8h4M4 16h3l8-8h4M17 5.5l3 2.5-3 2.5M17 13.5l3 2.5-3 2.5"; line: true; sz: 22 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu; c: s.shuffled ? t.accent : t.text; tip: s.shuffled ? "Unshuffle (restore saved order)" : "Shuffle queue (saved playlist unchanged)"; onClicked: core.act("shuffle") }
+                IconBtn { d: "M4 8h3l8 8h4M4 16h3l8-8h4M17 5.5l3 2.5-3 2.5M17 13.5l3 2.5-3 2.5"; line: true; sz: 22 * leftPane.tu; implicitWidth: 40 * leftPane.tu; implicitHeight: 40 * leftPane.tu; c: s.shuffled ? t.accent : t.text; tip: s.shuffled ? "Back to saved order" : "Shuffle the queue"; onClicked: core.act("shuffle") }
                 Item { Layout.fillWidth: true }
-                IconBtn { sz: 24 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu; d: "M5 6h3v12H5zM19 6v12l-10-6z"; tip: "Previous song"; onClicked: core.act("prev") }
+                IconBtn { sz: 24 * leftPane.tu; implicitWidth: 40 * leftPane.tu; implicitHeight: 40 * leftPane.tu; d: "M5 6h3v12H5zM19 6v12l-10-6z"; tip: "Previous"; onClicked: core.act("prev") }
                 Item { Layout.fillWidth: true }
                 IconBtn { implicitWidth: (win.compact ? 50 : 58) * leftPane.tu; implicitHeight: implicitWidth; color: hot ? Qt.lighter(t.accent, 1.15) : t.accent; c: t.on_accent; sz: 28 * leftPane.tu
                     radius: (s.playing ? width / 2 : 18) * win.round
@@ -378,15 +378,15 @@ Item {
                     Ico { anchors.centerIn: parent; sz: parent.width + 14; line: true; c: t.accent; d: "M12 1.5A10.5 10.5 0 0 1 22.5 12"; visible: s.buffering
                         RotationAnimation on rotation { running: s.buffering && !win.quiet; from: 0; to: 360; duration: 750; loops: Animation.Infinite } } }
                 Item { Layout.fillWidth: true }
-                IconBtn { sz: 24 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu; d: "M16 6h3v12h-3zM5 6l10 6-10 6z"; tip: "Next song"; onClicked: core.act("next") }
+                IconBtn { sz: 24 * leftPane.tu; implicitWidth: 40 * leftPane.tu; implicitHeight: 40 * leftPane.tu; d: "M16 6h3v12h-3zM5 6l10 6-10 6z"; tip: "Next"; onClicked: core.act("next") }
                 Item { Layout.fillWidth: true }
-                IconBtn { d: "M5 11V8h13M15 5l3 3-3 3M19 13v3H6M9 13l-3 3 3 3" + (s.repeat === "one" ? "M12 11v2" : ""); line: true; sz: 22 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu
-                    c: s.repeat === "off" ? t.text : t.accent; tip: "Repeat: off, all or one"; onClicked: core.act("repeat") }
+                IconBtn { d: "M5 11V8h13M15 5l3 3-3 3M19 13v3H6M9 13l-3 3 3 3" + (s.repeat === "one" ? "M12 11v2" : ""); line: true; sz: 22 * leftPane.tu; implicitWidth: 40 * leftPane.tu; implicitHeight: 40 * leftPane.tu
+                    c: s.repeat === "off" ? t.text : t.accent; tip: "Repeat: off, all, or one"; onClicked: core.act("repeat") }
                 Item { Layout.fillWidth: true }
                 IconBtn {
                     id: addToPlBtn
                     objectName: "addToPlBtn"
-                    implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu
+                    implicitWidth: 40 * leftPane.tu; implicitHeight: 40 * leftPane.tu
                     sz: 21 * leftPane.tu; line: true
                     d: "M3 6h12M3 11h12M3 16h8M17 13v6M14 16h6"
                     c: t.muted

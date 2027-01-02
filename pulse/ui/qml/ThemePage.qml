@@ -4,7 +4,14 @@ import "."
 
 Column { width: parent.width; spacing: 0; visible: prefsBox.cat === 0
     Txt { visible: !prefsBox.slim; text: "Appearance"; pt: 14; font.bold: true; bottomPadding: 8 }
-    Pick { title: "Theme mode"; key: "theme_mode"; tip: "Dynamic follows the cover. Expressive boosts colour. AMOLED is true black. Mono is greyscale."; names: core.options.themes }
+    Pick { title: "Theme mode"; key: "theme_mode"; tip: "Changes the palette for the window, backdrop, visualizer, and aura."
+        names: core.options.themes
+        note: t.theme_mode === "Dynamic" ? "Balanced dark colours pulled from the current cover."
+            : t.theme_mode === "Expressive" ? "Richer, punchier cover colours across panels and visuals."
+            : t.theme_mode === "AMOLED" ? "Pure black background with crisp cover accents."
+            : t.theme_mode === "Midnight" ? "Cool deep-slate night look that tames loud covers."
+            : t.theme_mode === "Soft" ? "Matte charcoal with gentle pastel cover tones."
+            : "Clean greyscale everywhere, including backdrop and visuals." }
     Rectangle { width: parent.width; height: 1; color: Qt.alpha(t.text, 0.08) }
     Sections {
         rows: true

@@ -29,9 +29,10 @@ Rectangle {
         var part = (Math.min(top + height, v.height) - Math.max(top, 0)) / height
         return 1 - Math.max(0, Math.min(1, part))
     }
+    readonly property bool expBlocked: !!win.t.block_explicit && !!sr.d.explicit
     readonly property bool useBlur: !win.nogpu && win.t.fx_quality === "High" && hidden > 0.001 && hidden < 0.999
     layer.enabled: useBlur
-    readonly property real fade: useBlur ? 1 : (1 - hidden) * (1 - hidden)
+    readonly property real fade: (useBlur ? 1 : (1 - hidden) * (1 - hidden)) * (sr.expBlocked ? 0.36 : 1)
     opacity: fade
     layer.smooth: true
     layer.effect: MultiEffect { blurEnabled: true; blur: sr.hidden * 0.7; blurMax: 24; autoPaddingEnabled: false
@@ -53,7 +54,7 @@ Rectangle {
     TapHandler { enabled: !sr.managed && !sr.blocked; acceptedButtons: Qt.RightButton; onTapped: sr.ask() }
     RowLayout {
         anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8; spacing: 12
-        Art { Layout.preferredWidth: sr.tight ? 34 : 42; Layout.preferredHeight: sr.tight ? 34 : 42; radius: (7) * win.round; detail: 84; source: sr.d.art || sr.d.thumb || ""; dim: sr.active ? 0.55 : sr.hot ? 0.45 : 0
+        Art { Layout.preferredWidth: sr.tight ? 34 : 42; Layout.preferredHeight: sr.tight ? 34 : 42; radius: (7) * win.round; detail: 84; source: sr.d.art || sr.d.thumb || ""; dim: sr.expBlocked ? 0.65 : sr.active ? 0.55 : sr.hot ? 0.45 : 0
             Ico { anchors.centerIn: parent; visible: sr.hot && !sr.active; d: "M8 5v14l11-7z"; c: "#ffffff"; sz: sr.tight ? 18 : 22 }
             Ico { anchors.centerIn: parent; visible: sr.active && !!win.s.buffering; sz: sr.tight ? 18 : 22; line: true; c: "#ffffff"; d: "M12 3a9 9 0 0 1 9 9"
                 RotationAnimation on rotation { running: sr.active && !!win.s.buffering && !win.quiet; from: 0; to: 360; duration: 750; loops: Animation.Infinite } }
@@ -66,4 +67,5 @@ Rectangle {
         Txt { Layout.preferredWidth: Math.max(Math.ceil(tm.advanceWidth) + 1, implicitWidth); horizontalAlignment: Text.AlignRight; text: sr.d.dur || ""; pt: 8.5; color: win.t.muted }
         Rectangle { opacity: sr.d.cached ? 1 : 0; implicitWidth: 7; implicitHeight: 7; radius: (4) * win.round; color: win.t.accent }
     }
+    Tip { visible: sr.expBlocked && sr.hot; text: "Skipped while Block E songs is on. Change it under Settings → Audio." }
 }
