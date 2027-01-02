@@ -40,17 +40,18 @@ Rectangle {
         }
         Seg { visible: win.wide; Layout.fillWidth: true; names: win.tabs.map(i => ["Up next", "Lyrics", "Related"][i - 1]); at: win.tabs.indexOf(win.tab); onPicked: i => win.goPage(win.tabs[i])
             tearable: win.canShelf
-            onDragChanged: if (pulling >= 0) win.dockSide = drag.x >= win.width / 2 ? "right" : "left"
+            onDragPosChanged: if (pulling >= 0) win.dockSide = sideAt(dragPos.x)
             onPullingChanged: {
                 win.docking = pulling >= 0 && ["Up next", "Lyrics", "Related"].indexOf(names[pulling]) >= 0
-                if (pulling >= 0) win.dockSide = drag.x >= win.width / 2 ? "right" : "left"
+                if (pulling >= 0) win.dockSide = sideAt(dragPos.x)
             }
-            onTorn: i => { const view = ["", "Up next", "Lyrics", "Related"][win.tabs[i]]; if (view) win.openSide(view, win.dockSide) }
+            onTorn: (i, side) => { const view = ["", "Up next", "Lyrics", "Related"][win.tabs[i]]; if (view) win.openSide(view, side) }
         }
         StackLayout {
-            Layout.fillWidth: true; Layout.minimumWidth: 0
+            Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0
             currentIndex: win.tab - 1
             ColumnLayout {
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0
                 spacing: 9
                 Rectangle {
                     id: tools; objectName: "tools"
@@ -158,8 +159,8 @@ Rectangle {
                     IconBtn { implicitWidth: 36; implicitHeight: 36; sz: 20; line: true; d: "M3 6h6l2 2h10v11H3z"; tip: "Open local audio files."; onClicked: addAudio.open() }
                 }
                 RowLayout {
-                    Layout.fillWidth: true; spacing: 6
-                    Txt { Layout.leftMargin: 8; Layout.fillWidth: true; Layout.minimumWidth: 0; text: rightPane.width >= 440 ? s.count : String(s.count).split(" • ")[0]; pt: 8.5; color: t.muted
+                    Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 6
+                    Txt { Layout.leftMargin: 8; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight; text: rightPane.width >= 440 ? s.count : String(s.count).split(" • ")[0]; pt: 8.5; color: t.muted
                         HoverHandler { id: ch_ }
                         Tip { visible: ch_.hovered; text: "Cached songs play without downloading again. A dot marks each one." } }
                     Chip { visible: !!s.radioArtist && !s.radioSaved; label: "Save radio"; bg: t.accent; fg: t.on_accent; tip: "Save this artist radio as a playlist and keep its cache"; onClicked: core.saveArtistRadio() }

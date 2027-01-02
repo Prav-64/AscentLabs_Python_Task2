@@ -39,12 +39,12 @@ ApplicationWindow {
     readonly property bool fxOff: t.fx_quality === "Off"
     readonly property int halfHz: Math.max(30, Math.round((core.refreshHz || 60) / 2))
     // High = display refresh rate, Medium = half display rate, Low = 30 FPS, Off = all effects & UI animations off
-    readonly property int rate: fxOff ? 0 : (!t.viz_on && !t.aura && !settle.running) ? 15 : highFx ? 0 : medFx ? halfHz : 30
+    readonly property int rate: fxOff ? 0 : highFx ? 0 : medFx ? halfHz : 30
     Binding { target: core; property: "clock"; value: win.moving && !win.fxOff ? win.rate : 0 }
     Connections { target: core
         function onFrame(dt) { win.tick(dt) } }
     FrameAnimation {
-        running: win.moving && !win.rate && !win.fxOff && (!!t.viz_on || !!t.aura || settle.running)
+        running: win.moving && !win.rate && !win.fxOff
         onTriggered: win.tick(Math.min(frameTime, 0.1))
     }
     property int navHeight: wide || mini ? 0 : 46
@@ -76,6 +76,16 @@ ApplicationWindow {
         main.arranging = true
         arranged.restart()
         core.setPref("panel_order", order)
+    }
+    function setWindowMode(mode) {
+        if (win.visibility === Window.Maximized || win.visibility === Window.FullScreen)
+            win.showNormal()
+        var aw = Screen.desktopAvailableWidth, ah = Screen.desktopAvailableHeight
+        var w = mode === "Mini" ? 380 : mode === "Compact" ? 460 : 1040
+        var h = mode === "Mini" ? 260 : mode === "Compact" ? 740 : 800
+        win.width = Math.max(win.minimumWidth, Math.min(w, aw - 24))
+        win.height = Math.max(win.minimumHeight, Math.min(h, ah - 48))
+        refade()
     }
     function refade() { if (!sizing) resizeFade.restart() }
     function goPage(p) {
@@ -177,7 +187,7 @@ ApplicationWindow {
             var least = win.unit * 17
             var rawSide = win.shelf > 0 ? win.shelf - 12 : 0
             var sideW = rawSide > 0 ? Math.max(win.unit * 12, Math.min(rawSide, width - least * 2 - 24)) : 0
-            var room = width - (sideW > 0 ? sideW + 12 : 0), at = 0, out = {}
+            var room = width - 12 - (sideW > 0 ? sideW + 12 : 0), at = 0, out = {}
             var player = room * (win.dragPlayer >= 0 ? win.dragPlayer : t.player_share)
             player = room >= least * 2 ? Math.max(least, Math.min(room - least, player)) : room / 2
             for (const name of win.order) {

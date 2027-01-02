@@ -12,7 +12,7 @@ Item {
 
     readonly property real u: win.snap(Math.max(0.8, Math.min(1.5, (win.side ? width * 0.52 : width) / 420, win.mini ? 1 : win.height / 640)))
         * (t.btn_size === "S" ? 0.85 : t.btn_size === "L" ? 1.18 : 1)
-    readonly property real tu: Math.min(u, ((win.side ? width * 0.52 : width) - 2 * win.edge) / 236)
+    readonly property real tu: Math.min(u, ((win.side ? width * 0.52 : width) - 2 * win.edge) / 300)
     Rectangle {
         visible: win.mini; anchors.fill: parent; anchors.margins: 8; radius: 18 * win.round
         color: Qt.alpha(t.card, 0.78); border.width: 1; border.color: Qt.alpha(t.text, 0.08)
@@ -38,10 +38,10 @@ Item {
                 function step() { var n = (Math.floor(s.speedVal / 0.25 + 0.01) + 1) * 0.25; core.setSpeed(n > 2 ? 0.5 : n) }
                 onWantChanged: if (want) { spShut.stop(); open = true } else spShut.restart()
                 Timer { id: spShut; interval: 350; onTriggered: sp.open = false }
-                readonly property real head: rate_text.implicitWidth + 10
-                readonly property real pad: 12
+                readonly property real head: rate_text.implicitWidth + (open ? 10 : 0)
+                readonly property real pad: open ? 10 : 0
                 readonly property real sliderW: Math.max(0, Math.min(172, win.mini ? 172 : parent.width - 152 * leftPane.u - 8) - 44 * leftPane.u - 18)
-                anchors.leftMargin: -pad
+                anchors.leftMargin: 0
                 implicitHeight: 44 * leftPane.u; width: open ? Math.min(head + pad + sliderW + 10, parent.width - 132 * leftPane.u - 8) : head + pad; height: implicitHeight
                 radius: 22 * win.round; color: open ? t.field : "transparent"; clip: true
                 Behavior on width { NumberAnimation { duration: 200 * win.an; easing.type: Easing.OutCubic } }
@@ -88,7 +88,7 @@ Item {
                 IconBtn { anchors.right: parent.right; sz: 22 * leftPane.u; implicitWidth: 44 * leftPane.u; implicitHeight: implicitWidth; d: s.volume > 0 ? "M3 9h4l5-4v14l-5-4H3zM15 8.5l1-1q4 4.5 0 9l-1-1q3-3.5 0-7z" : "M3 9h4l5-4v14l-5-4H3zM15 9l6 6-1 1-6-6z"; onClicked: if (vp.click && !vp.open) vp.open = true; else core.mute() }
             }
             IconBtn { id: refreshBtn; anchors.right: menuBtn.left; visible: !win.mini || win.width >= 380; width: visible ? implicitWidth : 0; d: "M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"; line: true; sz: 18 * leftPane.u; implicitWidth: 44 * leftPane.u; implicitHeight: implicitWidth; tip: "Reload audio if playback stalls."; onClicked: { sp.open = false; vp.open = false; core.resetAll() } }
-            IconBtn { id: menuBtn; anchors.right: parent.right; anchors.rightMargin: -8 * leftPane.u; d: "M4 8h10M18 8h2M4 16h2M10 16h10M16 6a2 2 0 1 0 .01 0M8 14a2 2 0 1 0 .01 0"; line: true; sz: 21 * leftPane.u; implicitWidth: 44 * leftPane.u; implicitHeight: implicitWidth; tip: "Settings (O)"; onClicked: prefsBox.open() }
+            IconBtn { id: menuBtn; anchors.right: parent.right; anchors.rightMargin: 0; d: "M4 8h10M18 8h2M4 16h2M10 16h10M16 6a2 2 0 1 0 .01 0M8 14a2 2 0 1 0 .01 0"; line: true; sz: 21 * leftPane.u; implicitWidth: 36 * leftPane.u; implicitHeight: 44 * leftPane.u; tip: "Settings (O)"; onClicked: prefsBox.open() }
         }
         GridLayout {
         id: deck; columns: win.side ? 2 : 1; columnSpacing: 0; rowSpacing: win.compact ? 2 : 8
@@ -286,69 +286,101 @@ Item {
                 Item { Layout.fillWidth: true } Txt { text: s.end; pt: 9; color: t.muted } }
             RowLayout {
                 Layout.topMargin: win.compact ? 0 : 14; Layout.bottomMargin: win.compact ? 0 : 6; spacing: 0
-                Layout.leftMargin: -10 * leftPane.tu; Layout.rightMargin: -10 * leftPane.tu
-                Layout.fillWidth: true; Layout.maximumWidth: 720 + 20 * leftPane.tu; Layout.alignment: Qt.AlignHCenter
+                Layout.leftMargin: 0; Layout.rightMargin: 0
+                Layout.fillWidth: true; Layout.maximumWidth: Number.POSITIVE_INFINITY; Layout.alignment: Qt.AlignHCenter
                 IconBtn {
                     id: layoutBtn
                     objectName: "layoutBtn"
                     visible: true
-                    implicitWidth: 40 * leftPane.tu; implicitHeight: 44 * leftPane.tu
+                    implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu
                     sz: 19 * leftPane.tu; line: true
-                    readonly property var presets: win.canShelf
-                        ? [
-                            { name: "Standard", side: "Off", order: "side,player,list" },
-                            { name: "Flipped", side: "Off", order: "side,list,player" },
-                            { name: "Playlists", side: "Playlists", order: "side,player,list" },
-                            { name: "Up next", side: "Up next", order: "side,player,list" },
-                            { name: "Lyrics", side: "Lyrics", order: "side,player,list" },
-                            { name: "Related", side: "Related", order: "side,player,list" },
-                          ]
-                        : [
-                            { name: "Standard", side: "Off", order: "side,player,list" },
-                            { name: "Flipped", side: "Off", order: "side,list,player" },
-                          ]
+                    readonly property string mode: t.layout_btn || "Smart"
+                    readonly property string winState: win.mini ? "Mini" : win.wide ? "Wide" : "Compact"
+                    readonly property var steps: {
+                        var winSteps = [
+                            { name: "Wide", kind: "win", winMode: "Wide" },
+                            { name: "Compact", kind: "win", winMode: "Compact" },
+                            { name: "Mini", kind: "win", winMode: "Mini" },
+                        ]
+                        var paneSteps = win.canShelf
+                            ? [
+                                { name: "Standard", kind: "pane", side: "Off", order: "side,player,list" },
+                                { name: "Flipped", kind: "pane", side: "Off", order: "side,list,player" },
+                                { name: "Playlists", kind: "pane", side: "Playlists", order: "side,player,list" },
+                                { name: "Up next", kind: "pane", side: "Up next", order: "side,player,list" },
+                                { name: "Lyrics", kind: "pane", side: "Lyrics", order: "side,player,list" },
+                                { name: "Related", kind: "pane", side: "Related", order: "side,player,list" },
+                              ]
+                            : [
+                                { name: "Standard", kind: "pane", side: "Off", order: "side,player,list" },
+                                { name: "Flipped", kind: "pane", side: "Off", order: "side,list,player" },
+                              ]
+                        if (mode === "Window modes") return winSteps
+                        if (mode === "Layouts") return win.wide ? paneSteps : winSteps
+                        if (win.mini) return [{ name: "Mini", kind: "win", winMode: "Mini" }, { name: "Wide", kind: "win", winMode: "Wide" }]
+                        if (!win.wide) return [{ name: "Compact", kind: "win", winMode: "Compact" }, { name: "Mini", kind: "win", winMode: "Mini" }, { name: "Wide", kind: "win", winMode: "Wide" }]
+                        return paneSteps.concat([
+                            { name: "Compact", kind: "win", winMode: "Compact" },
+                            { name: "Mini", kind: "win", winMode: "Mini" },
+                        ])
+                    }
                     readonly property int at: {
+                        if (mode === "Window modes" || !win.wide) {
+                            for (var j = 0; j < steps.length; j++)
+                                if (steps[j].kind === "win" && steps[j].winMode === winState) return j
+                            return 0
+                        }
                         var cur = win.canShelf ? t.side_panel : "Off"
                         var flipped = win.order.indexOf("list") < win.order.indexOf("player")
-                        for (var i = 0; i < presets.length; i++) {
-                            var pf = presets[i].order.indexOf("list") < presets[i].order.indexOf("player")
-                            if (presets[i].side === cur && pf === flipped) return i
+                        for (var i = 0; i < steps.length; i++) {
+                            if (steps[i].kind !== "pane") continue
+                            var pf = steps[i].order.indexOf("list") < steps[i].order.indexOf("player")
+                            if (steps[i].side === cur && pf === flipped) return i
                         }
                         return 0
                     }
-                    d: win.canShelf && t.side_panel !== "Off"
+                    d: win.canShelf && win.wide && t.side_panel !== "Off"
                         ? "M3 5h18v14H3zM9 5v14M15 5v14"
                         : "M3 5h18v14H3zM12 5v14"
-                    c: t.side_panel !== "Off" && win.canShelf ? t.accent : t.muted
-                    tip: "Layout: " + presets[at].name + " → " + presets[(at + 1) % presets.length].name
+                    c: (win.canShelf && win.wide && t.side_panel !== "Off") || !win.wide ? t.accent : t.muted
+                    tip: (steps[(at + 1) % steps.length].kind === "win" ? "Window: " : "Layout: ")
+                        + steps[at].name + " → " + steps[(at + 1) % steps.length].name
                     onClicked: {
                         sp.open = false; vp.open = false
-                        var nxt = presets[(at + 1) % presets.length]
-                        win.arrange(nxt.order)
-                        core.setPref("side_panel", nxt.side)
+                        var nxt = steps[(at + 1) % steps.length]
+                        if (nxt.kind === "win") {
+                            win.setWindowMode(nxt.winMode)
+                            if (nxt.winMode === "Wide") {
+                                win.arrange("side,player,list")
+                                core.setPref("side_panel", "Off")
+                            }
+                        } else {
+                            win.arrange(nxt.order)
+                            core.setPref("side_panel", nxt.side)
+                        }
                     }
                 }
-                Item { visible: layoutBtn.visible; Layout.fillWidth: true; Layout.maximumWidth: 18 * leftPane.tu }
-                IconBtn { d: "M4 8h3l8 8h4M4 16h3l8-8h4M17 5.5l3 2.5-3 2.5M17 13.5l3 2.5-3 2.5"; line: true; sz: 24 * leftPane.tu; implicitWidth: 44 * leftPane.tu; implicitHeight: implicitWidth; c: s.shuffled ? t.accent : t.text; tip: s.shuffled ? "Unshuffle (restore saved order)" : "Shuffle queue (saved playlist unchanged)"; onClicked: core.act("shuffle") }
                 Item { Layout.fillWidth: true }
-                IconBtn { sz: 26 * leftPane.tu; implicitWidth: 44 * leftPane.tu; implicitHeight: implicitWidth; d: "M5 6h3v12H5zM19 6v12l-10-6z"; tip: "Previous song"; onClicked: core.act("prev") }
+                IconBtn { d: "M4 8h3l8 8h4M4 16h3l8-8h4M17 5.5l3 2.5-3 2.5M17 13.5l3 2.5-3 2.5"; line: true; sz: 22 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu; c: s.shuffled ? t.accent : t.text; tip: s.shuffled ? "Unshuffle (restore saved order)" : "Shuffle queue (saved playlist unchanged)"; onClicked: core.act("shuffle") }
                 Item { Layout.fillWidth: true }
-                IconBtn { implicitWidth: (win.compact ? 52 : 60) * leftPane.tu; implicitHeight: implicitWidth; color: hot ? Qt.lighter(t.accent, 1.15) : t.accent; c: t.on_accent; sz: 30 * leftPane.tu
+                IconBtn { sz: 24 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu; d: "M5 6h3v12H5zM19 6v12l-10-6z"; tip: "Previous song"; onClicked: core.act("prev") }
+                Item { Layout.fillWidth: true }
+                IconBtn { implicitWidth: (win.compact ? 50 : 58) * leftPane.tu; implicitHeight: implicitWidth; color: hot ? Qt.lighter(t.accent, 1.15) : t.accent; c: t.on_accent; sz: 28 * leftPane.tu
                     radius: (s.playing ? width / 2 : 18) * win.round
                     Behavior on radius { NumberAnimation { duration: 220 * win.an; easing.type: Easing.OutCubic } }
                     d: s.playing ? "M7 6h3.5v12H7zM13.5 6H17v12h-3.5z" : "M8 5L20 12L8 19Z"; onClicked: core.act("toggle")
                     Ico { anchors.centerIn: parent; sz: parent.width + 14; line: true; c: t.accent; d: "M12 1.5A10.5 10.5 0 0 1 22.5 12"; visible: s.buffering
                         RotationAnimation on rotation { running: s.buffering && !win.quiet; from: 0; to: 360; duration: 750; loops: Animation.Infinite } } }
                 Item { Layout.fillWidth: true }
-                IconBtn { sz: 26 * leftPane.tu; implicitWidth: 44 * leftPane.tu; implicitHeight: implicitWidth; d: "M16 6h3v12h-3zM5 6l10 6-10 6z"; tip: "Next song"; onClicked: core.act("next") }
+                IconBtn { sz: 24 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu; d: "M16 6h3v12h-3zM5 6l10 6-10 6z"; tip: "Next song"; onClicked: core.act("next") }
                 Item { Layout.fillWidth: true }
-                IconBtn { d: "M5 11V8h13M15 5l3 3-3 3M19 13v3H6M9 13l-3 3 3 3" + (s.repeat === "one" ? "M12 11v2" : ""); line: true; sz: 24 * leftPane.tu; implicitWidth: 44 * leftPane.tu; implicitHeight: implicitWidth
+                IconBtn { d: "M5 11V8h13M15 5l3 3-3 3M19 13v3H6M9 13l-3 3 3 3" + (s.repeat === "one" ? "M12 11v2" : ""); line: true; sz: 22 * leftPane.tu; implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu
                     c: s.repeat === "off" ? t.text : t.accent; tip: "Repeat: off, all or one"; onClicked: core.act("repeat") }
-                Item { visible: layoutBtn.visible; Layout.fillWidth: true; Layout.maximumWidth: 18 * leftPane.tu }
+                Item { Layout.fillWidth: true }
                 IconBtn {
                     id: addToPlBtn
                     objectName: "addToPlBtn"
-                    implicitWidth: layoutBtn.implicitWidth; implicitHeight: 44 * leftPane.tu
+                    implicitWidth: 36 * leftPane.tu; implicitHeight: 44 * leftPane.tu
                     sz: 21 * leftPane.tu; line: true
                     d: "M3 6h12M3 11h12M3 16h8M17 13v6M14 16h6"
                     c: t.muted

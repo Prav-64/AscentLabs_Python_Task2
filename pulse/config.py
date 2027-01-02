@@ -109,13 +109,13 @@ PREF_DEFAULTS = {
     "font_family": DEFAULT_FONT, "font_scale": "M", "surface": "Frosted", "radius": 20,
     "viz": False, "cache_dir": "", "aura_smooth": 0.06, "gpu": "", "anim": 1.0, "blur": 0.9, "icon": "Note", "icon_path": "",
     "cover_anim": "Parallax", "anim_ease": "Snappy", "anim_overlay": True, "anim_pulse": True,
-    "thumb": "Show", "viz_on": False, "viz_style": "Bars", "viz_area": "Full", "viz_count": 32, "viz_flow": "Snappy", "viz_alpha": 1.0, "viz_gap": "Normal", "viz_width": 0.72, "viz_overlap": True, "live_view": False, "lyric_src": "Auto", "lyric_follow": True, "lyric_autoscroll": True, "lyric_guess": False, "tool_labels": "Auto", "scroll_btns": True, "block_explicit": False, "bg_pause": True, "vol_guard": "On", "fx_quality": DEFAULT_FX_QUALITY, "output": "", "aura": False, "viz_gain": 0.8, "aura_gain": 1.0, "aura_mode": "Cover", "rel_menu": "Gestures", "pill_open": "Hover", "render": "GPU", "btn_size": "M", "density": "Cosy",
+    "thumb": "Show", "viz_on": False, "viz_style": "Bars", "viz_area": "Full", "viz_count": 32, "viz_flow": "Snappy", "viz_alpha": 1.0, "viz_gap": "Normal", "viz_width": 0.72, "viz_overlap": True, "live_view": False, "lyric_src": "Auto", "lyric_follow": True, "lyric_autoscroll": True, "lyric_guess": False, "tool_labels": "Auto", "scroll_btns": True, "block_explicit": False, "bg_pause": True, "vol_guard": "On", "fx_quality": DEFAULT_FX_QUALITY, "output": "", "aura": False, "viz_gain": 0.8, "aura_gain": 1.0, "aura_mode": "Cover", "rel_menu": "Gestures", "pill_open": "Hover", "render": "GPU", "btn_size": "M", "density": "Cosy", "layout_btn": "Smart",
 }
 
 PAGES = (
     ("theme_mode", "color", "vividness", "surface", "thumb", "coverbg", "blur",
      "font_family", "font_scale", "btn_size", "density", "radius", "icon", "icon_path"),
-    ("panel_order", "side_panel", "side_share", "player_share", "start_panel",
+    ("panel_order", "side_panel", "side_share", "player_share", "start_panel", "layout_btn",
      "tool_labels", "scroll_btns", "rel_menu", "pill_open", "anim", "cover_anim", "live_view"),
     ("render", "gpu", "viz_on", "viz_style", "viz_overlap", "viz_flow", "viz_count", "viz_area",
      "viz_gap", "viz_width", "viz_alpha", "viz_gain", "aura", "aura_mode", "aura_smooth", "aura_gain",

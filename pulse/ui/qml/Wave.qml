@@ -9,16 +9,11 @@ Item {
     Behavior on run { NumberAnimation { duration: 280 * win.an; easing.type: Easing.InOutQuad } }
     width: 19; height: 18
     opacity: 1 - (1 - run) * 0.25 * (1 - Math.cos(phase * 2))
-    property real owed: 0
     Connections {
         target: win
-        enabled: wv.visible && wv.live && !win.nogpu && win.an > 0.01
-        // these would redraw the whole player, so they step slower while the visualizer has its own window
+        enabled: wv.visible && wv.live && !win.nogpu && !win.fxOff
         function onTick(dt) {
-            wv.owed += dt
-            if (wv.owed < 0.066) return
-            wv.phase = (wv.phase + 2 * Math.PI * wv.owed / 2.4) % (2 * Math.PI)
-            wv.owed = 0
+            wv.phase = (wv.phase + 2 * Math.PI * dt / 2.4) % (2 * Math.PI)
         }
     }
     Repeater { model: 4
