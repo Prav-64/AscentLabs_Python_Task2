@@ -237,18 +237,19 @@ class Stretch:
     def _eq_filters(cls):
         frequencies = eq_freqs(len(cls.eq))
         octaves = round(math.log2(16000 / 32) / (len(frequencies) - 1), 2)
-        filters = [f"volume={-min(4.0, 0.35 * max(0.0, *cls.eq)):.1f}dB"]
+        filters = []
         last_band = len(frequencies) - 1
         for band, gain in enumerate(cls.eq):
             frequency = frequencies[band]
             if abs(gain) < 0.1:
                 continue
             if band == 0:
-                filters.append(f"lowshelf=f={frequency * 7 // 2}:g={gain:.1f}")
+                filters.append(f"lowshelf=f={min(110, max(65, int(frequency * 2.8)))}:g={gain:.1f}")
             elif band == last_band:
                 filters.append(f"highshelf=f={frequency // 2}:g={gain:.1f}")
             else:
-                filters.append(f"equalizer=f={frequency}:t=o:w={octaves}:g={gain:.1f}")
+                bw = octaves * (0.72 if band == 1 else 0.85)
+                filters.append(f"equalizer=f={frequency}:t=o:w={bw:.2f}:g={gain:.1f}")
         filters.append(LIMITER)
         return filters
 
@@ -282,18 +283,32 @@ class Stretch:
     @staticmethod
     def _to_int16_bytes(np, samples, lim_state=None):
         if lim_state is not None and len(samples):
-            # transparent block peak limiter (instant attack, 220 ms release) avoids waveshaping distortion
-            peak = float(np.max(np.abs(samples)))
-            cur = lim_state[0]
-            target = 0.97 / peak if peak > 0.97 else 1.0
-            if target < cur:
-                gain = target
+            # Continuous sub-block peak limiter (64-frame linear gain ramp): prevents pops and zipper noise.
+            n = len(samples)
+            sub = 64
+            n_sub = (n + sub - 1) // sub
+            abs_max = np.max(np.abs(samples), axis=1)
+            full_n = (n_sub - 1) * sub
+            if full_n:
+                peaks = np.empty(n_sub, dtype=np.float32)
+                peaks[:-1] = np.max(abs_max[:full_n].reshape(n_sub - 1, sub), axis=1)
+                peaks[-1] = float(np.max(abs_max[full_n:]))
             else:
-                alpha = 1.0 - math.exp(-len(samples) / (RATE * 0.22))
-                gain = cur + (target - cur) * alpha
-            lim_state[0] = gain
-            if gain < 0.9999:
-                np.multiply(samples, gain, out=samples)
+                peaks = np.array([float(np.max(abs_max))], dtype=np.float32)
+            gains = np.empty(n_sub + 1, dtype=np.float32)
+            g = float(lim_state[0])
+            gains[0] = g
+            alpha_rel = 1.0 - math.exp(-sub / (RATE * 0.14))
+            for i in range(n_sub):
+                p = float(peaks[i])
+                target = 0.96 / p if p > 0.96 else 1.0
+                g = target if target < g else g + (target - g) * alpha_rel
+                gains[i + 1] = g
+            lim_state[0] = g
+            if float(np.min(gains)) < 0.9999:
+                xs = np.arange(n_sub + 1, dtype=np.float32) * sub
+                env = np.interp(np.arange(n, dtype=np.float32), xs, gains).astype(np.float32)
+                np.multiply(samples, env[:, None], out=samples)
         np.clip(samples, -0.97, 0.97, out=samples)
         np.multiply(samples, 32767.0, out=samples)
         return samples.astype(np.int16).tobytes()
@@ -301,7 +316,7 @@ class Stretch:
     def _run_in_process(self, use_eq: bool, use_rb: bool):
         np = _numpy()
         kernel, use_lim = self._eq_kernel(self._eq_snapshot) if use_eq else (None, False)
-        lim_state = [1.0] if use_lim else None
+        lim_state = [1.0] if (use_lim and max(0.0, *self._eq_snapshot) > 0.0) else None
         rubberband, skip_frames = self._stretcher() if use_rb else (None, 0)
         in_buf = np.zeros((_EQ_FFT, 2), dtype=np.float32)
         stage = np.zeros((_EQ_HOP, 2), dtype=np.float32)
@@ -310,7 +325,7 @@ class Stretch:
         staged = 0
         sent = int(self.start * RATE) * 4
         hop_bytes = _EQ_HOP * 4
-        drop_eq = _EQ_HALF if use_eq else 0
+        drop_eq = 0
 
         def emit_audio(out_block, end_of_stream=False):
             nonlocal drop_eq, skip_frames

@@ -23,7 +23,8 @@ ListView {
     WheelHandler { target: null; blocking: false; onWheel: event => { event.accepted = false; ls.userScrolled() } }
     HoverHandler {
         // Defer hover tracking when a parent MouseArea owns pointer events (prevents resetting mouse to -1)
-        enabled: ls.visible && !win.quiet && !ls.muted && win.active && !ls.externalHover
+        enabled: ls.visible && !win.quiet && !ls.muted && !ls.externalHover
+        blocking: false
         onPointChanged: ls.mouse = Qt.point(point.position.x, point.position.y)
         onHoveredChanged: if (!hovered) ls.mouse = Qt.point(-1, -1)
     }

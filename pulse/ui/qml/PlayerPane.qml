@@ -21,9 +21,17 @@ Item {
         anchors.fill: parent; anchors.margins: win.mini ? 12 : 0; spacing: win.mini ? 4 : win.compact ? 2 : 8
         Item { visible: win.mini; Layout.fillHeight: true }
         Item {
+            id: topRow
             z: 1; Layout.fillWidth: true; Layout.maximumWidth: win.mini ? Number.POSITIVE_INFINITY : 720; Layout.alignment: Qt.AlignHCenter
             Layout.leftMargin: win.mini ? 8 : win.edge; Layout.rightMargin: win.mini ? 8 : win.edge
             implicitHeight: win.mini ? 60 : 44 * leftPane.u
+            readonly property real iconW: 44 * leftPane.u
+            readonly property real menuW: 36 * leftPane.u
+            readonly property real rightW: (refreshBtn.visible ? iconW : 0) + menuW
+            readonly property real availW: win.mini
+                ? width - 56 - 12 - 8 - rightW - (iconW + 18) - 64
+                : width - (iconW + rightW) - 12 - (rate_text.implicitWidth + 34)
+            readonly property real sliderW: Math.max(0, Math.min(win.mini ? 140 : 168 * leftPane.u, availW))
             TapHandler { enabled: win.mini && !win.covered; acceptedButtons: Qt.RightButton; onTapped: point => menu.playing(parent, point.position.x, point.position.y) }
             Rectangle {
                 id: sp
@@ -38,21 +46,19 @@ Item {
                 function step() { var n = (Math.floor(s.speedVal / 0.25 + 0.01) + 1) * 0.25; core.setSpeed(n > 2 ? 0.5 : n) }
                 onWantChanged: if (want) { spShut.stop(); open = true } else spShut.restart()
                 Timer { id: spShut; interval: 350; onTriggered: sp.open = false }
-                readonly property real head: rate_text.implicitWidth + (open ? 10 : 0)
-                readonly property real pad: open ? 10 : 0
-                readonly property real sliderW: Math.max(0, Math.min(172, win.mini ? 172 : parent.width - 152 * leftPane.u - 8) - 44 * leftPane.u - 18)
+                readonly property real pad: open ? 12 : 0
                 anchors.leftMargin: 0
-                implicitHeight: 44 * leftPane.u; width: open ? Math.min(head + pad + sliderW + 10, parent.width - 132 * leftPane.u - 8) : head + pad; height: implicitHeight
+                implicitHeight: 44 * leftPane.u; width: open ? rate_text.implicitWidth + 34 + topRow.sliderW : rate_text.implicitWidth; height: implicitHeight
                 radius: 22 * win.round; color: open ? t.field : "transparent"; clip: true
                 Behavior on width { NumberAnimation { duration: 200 * win.an; easing.type: Easing.OutCubic } }
                 HoverHandler { id: sh }
                 WheelHandler { onWheel: event => core.setSpeed(s.speedVal + (event.angleDelta.y > 0 ? 0.01 : -0.01)) }
-                Txt { id: rate_text; x: sp.pad; width: sp.head; height: parent.height; font.bold: true; pt: 9.5
+                Txt { id: rate_text; x: sp.pad; width: implicitWidth; height: parent.height; font.bold: true; pt: 9.5
                     readonly property real v: sb.pressed || spApply.running ? sb.value : s.speedVal
                     text: v.toFixed(2) + "x"; color: Math.abs(v - 1) < 0.01 ? t.muted : t.accent
                     Press { id: rate; onClicked: if (sp.click) sp.open = !sp.open; else sp.step() }
                 }
-                Bar { id: sb; x: sp.head + sp.pad; width: Math.max(0, sp.width - x - 10); anchors.verticalCenter: parent.verticalCenter
+                Bar { id: sb; x: sp.pad + rate_text.implicitWidth + 10; width: topRow.sliderW; anchors.verticalCenter: parent.verticalCenter
                     from: 0.5; to: 2.0; stepSize: 0.01; opacity: sp.open ? 1 : 0; visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 140 } }
                     Binding on value { when: !sb.pressed && !spApply.running; value: s.speedVal; restoreMode: Binding.RestoreNone }
@@ -77,18 +83,18 @@ Item {
                 Timer { interval: 2500; running: vp.click && vp.open && !vh.hovered && !vb.pressed; onTriggered: vp.open = false }
                 onWantChanged: if (want) { shut.stop(); open = true } else shut.restart()
                 Timer { id: shut; interval: 350; onTriggered: vp.open = false }
-                implicitHeight: 44 * leftPane.u; width: open ? Math.max(44 * leftPane.u, Math.min(172, win.mini ? 172 : parent.width - 152 * leftPane.u - 8)) : 44 * leftPane.u; radius: (22) * win.round; color: open ? t.field : "transparent"; clip: true
+                implicitHeight: 44 * leftPane.u; width: open ? topRow.iconW + 18 + topRow.sliderW : topRow.iconW; radius: (22) * win.round; color: open ? t.field : "transparent"; clip: true
                 Behavior on width { NumberAnimation { duration: 200 * win.an; easing.type: Easing.OutCubic } }
                 HoverHandler { id: vh }
                 WheelHandler { onWheel: event => core.volume(Math.max(0, Math.min(1, s.volume + event.angleDelta.y / 2400))) }
-                Bar { id: vb; anchors.right: parent.right; anchors.rightMargin: 44 * leftPane.u + 4; width: Math.max(0, vp.width - 44 * leftPane.u - 18); anchors.verticalCenter: parent.verticalCenter; opacity: vp.open ? 1 : 0; visible: opacity > 0
+                Bar { id: vb; anchors.right: parent.right; anchors.rightMargin: topRow.iconW + 4; width: topRow.sliderW; anchors.verticalCenter: parent.verticalCenter; opacity: vp.open ? 1 : 0; visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 140 } }
                     Binding on value { when: !vb.pressed; value: s.volume; restoreMode: Binding.RestoreNone }
                     onMoved: core.volume(value) }
-                IconBtn { anchors.right: parent.right; sz: 22 * leftPane.u; implicitWidth: 44 * leftPane.u; implicitHeight: implicitWidth; d: s.volume > 0 ? "M3 9h4l5-4v14l-5-4H3zM15 8.5l1-1q4 4.5 0 9l-1-1q3-3.5 0-7z" : "M3 9h4l5-4v14l-5-4H3zM15 9l6 6-1 1-6-6z"; onClicked: if (vp.click && !vp.open) vp.open = true; else core.mute() }
+                IconBtn { anchors.right: parent.right; sz: 22 * leftPane.u; implicitWidth: topRow.iconW; implicitHeight: implicitWidth; d: s.volume > 0 ? "M3 9h4l5-4v14l-5-4H3zM15 8.5l1-1q4 4.5 0 9l-1-1q3-3.5 0-7z" : "M3 9h4l5-4v14l-5-4H3zM15 9l6 6-1 1-6-6z"; onClicked: if (vp.click && !vp.open) vp.open = true; else core.mute() }
             }
-            IconBtn { id: refreshBtn; anchors.right: menuBtn.left; visible: !win.mini || win.width >= 380; width: visible ? implicitWidth : 0; d: "M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"; line: true; sz: 18 * leftPane.u; implicitWidth: 44 * leftPane.u; implicitHeight: implicitWidth; tip: "Reload audio if playback stalls."; onClicked: { sp.open = false; vp.open = false; core.resetAll() } }
-            IconBtn { id: menuBtn; anchors.right: parent.right; anchors.rightMargin: 0; d: "M4 8h10M18 8h2M4 16h2M10 16h10M16 6a2 2 0 1 0 .01 0M8 14a2 2 0 1 0 .01 0"; line: true; sz: 21 * leftPane.u; implicitWidth: 36 * leftPane.u; implicitHeight: 44 * leftPane.u; tip: "Settings (O)"; onClicked: prefsBox.open() }
+            IconBtn { id: refreshBtn; anchors.right: menuBtn.left; visible: !win.mini || win.width >= 380; width: visible ? implicitWidth : 0; d: "M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5"; line: true; sz: 18 * leftPane.u; implicitWidth: topRow.iconW; implicitHeight: implicitWidth; tip: "Reload audio if playback stalls."; onClicked: { sp.open = false; vp.open = false; core.resetAll() } }
+            IconBtn { id: menuBtn; anchors.right: parent.right; anchors.rightMargin: 0; d: "M4 8h10M18 8h2M4 16h2M10 16h10M16 6a2 2 0 1 0 .01 0M8 14a2 2 0 1 0 .01 0"; line: true; sz: 21 * leftPane.u; implicitWidth: topRow.menuW; implicitHeight: topRow.iconW; tip: "Settings (O)"; onClicked: prefsBox.open() }
         }
         GridLayout {
         id: deck; columns: win.side ? 2 : 1; columnSpacing: 0; rowSpacing: win.compact ? 2 : 8

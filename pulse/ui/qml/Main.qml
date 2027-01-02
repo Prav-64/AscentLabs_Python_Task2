@@ -20,19 +20,24 @@ ApplicationWindow {
     property bool capturing: false
     property bool peek: false
     readonly property bool nogpu: renderMode !== "GPU"
-    readonly property bool quiet: visibility === Window.Minimized || visibility === Window.Hidden || (!!t.bg_pause && !active && s.seen === false)
+    readonly property bool bgHidden: visibility === Window.Minimized || visibility === Window.Hidden
+    property bool bgQuiet: false
+    readonly property bool bgWantQuiet: !!t.bg_pause && !active && s.seen === false
+    onBgWantQuietChanged: if (bgWantQuiet) quietDelay.restart(); else { quietDelay.stop(); bgQuiet = false }
+    Timer { id: quietDelay; interval: 900; onTriggered: if (win.bgWantQuiet) win.bgQuiet = true }
+    readonly property bool quiet: bgHidden || bgQuiet
     signal tick(real dt)
-    // effects leave at once when nobody can see them and ease back in on return
+    // Fade smoothly on both background exit and return so Alt+Tab never pops abruptly.
     property real live: quiet ? 0 : 1
-    Behavior on live { enabled: !win.quiet; NumberAnimation { duration: 220 * win.an; easing.type: Easing.OutCubic } }
-    onActiveChanged: if (active) core.wake()
+    Behavior on live { enabled: !win.bgHidden; NumberAnimation { duration: 420 * win.an; easing.type: Easing.InOutCubic } }
+    onActiveChanged: if (active) { quietDelay.stop(); bgQuiet = false; core.wake() }
     onVisibilityChanged: core.wake()
     property bool playing: !!s.playing
     onPlayingChanged: settle.restart()
     Timer { id: settle; interval: 2500 }
     // one clock for everything that moves. a running animation makes Qt redraw on every screen refresh,
     // so a capped rate comes from a plain timer and FrameAnimation is only used for "Display"
-    readonly property bool moving: (win.playing || settle.running) && !win.quiet
+    readonly property bool moving: (win.playing || settle.running) && (!win.quiet || (win.live > 0.01 && !win.bgHidden))
     readonly property bool highFx: t.fx_quality === "High"
     readonly property bool medFx: t.fx_quality === "Medium"
     readonly property bool lowFx: t.fx_quality === "Low"

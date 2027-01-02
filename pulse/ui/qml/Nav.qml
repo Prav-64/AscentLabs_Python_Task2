@@ -15,7 +15,10 @@ Item {
     signal moved
     parent: view; anchors.fill: parent; z: 7
     visible: !!win.t.scroll_btns && (view ? view.contentHeight > view.height + 1 : false)
-    Timer { id: doze; interval: 1200; onTriggered: if (!upBtn.hot && !dnBtn.hot && !upArrow.pressed && !dnArrow.pressed) nv.awake = false }
+    Timer { id: doze; interval: 1200; onTriggered: {
+        if (!vh.hovered && !upBtn.hot && !dnBtn.hot && !upArrow.containsMouse && !dnArrow.containsMouse && !upArrow.pressed && !dnArrow.pressed) nv.awake = false
+        else if (upBtn.hot || dnBtn.hot || upArrow.containsMouse || dnArrow.containsMouse || upArrow.pressed || dnArrow.pressed) doze.restart()
+    } }
     Connections { target: nv.view; enabled: nv.visible; function onContentYChanged() { nv.stir() } }
     NumberAnimation { id: slide; target: nv.view; property: "contentY"; duration: 220 * win.an; easing.type: Easing.OutCubic }
     function limit(y) { return Math.max(view.originY, Math.min(view.originY + view.contentHeight - view.height, y)) }
@@ -36,8 +39,12 @@ Item {
         else view.contentY = limit(end ? 1e9 : -1e9)
         run(from, view.contentY)
     }
+    // Attach to view instead of this z:7 overlay so child delegates keep receiving hover.
     HoverHandler {
-        onHoveredChanged: if (hovered) nv.stir(); else nv.awake = false
+        id: vh
+        parent: nv.view
+        enabled: nv.visible
+        onHoveredChanged: if (hovered) nv.stir(); else doze.restart()
         onPointChanged: nv.stir()
     }
     Item {

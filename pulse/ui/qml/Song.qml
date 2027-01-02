@@ -13,7 +13,7 @@ Rectangle {
     property bool doubles: false
     width: ListView.view.width - (ListView.view.gutter || 0); readonly property bool tight: win.t.density === "Compact"
     height: tight ? Math.max(42, 44 * win.k) : Math.max(52, 54 * win.k); radius: (13) * win.round
-    readonly property bool hot: !!ListView.view && ListView.view.hoverItem === sr
+    readonly property bool hot: sr.managed ? (!!ListView.view && ListView.view.hoverItem === sr) : rowHover.hovered
     color: hot ? win.t.hover : "transparent"
     Rectangle { anchors.fill: parent; radius: parent.radius; visible: sr.active
         gradient: Gradient { orientation: Gradient.Horizontal
@@ -44,7 +44,7 @@ Rectangle {
             Rectangle { y: melt.up ? sr.cutTop : sr.cutBottom; width: parent.width; height: sr.height * 0.9
                 gradient: Gradient { GradientStop { position: 0; color: Qt.rgba(1, 1, 1, Math.max(0, 1 - sr.hidden * 2.5)) } GradientStop { position: 1; color: "white" } } }
             Rectangle { y: (melt.up ? sr.cutTop : sr.cutBottom) + sr.height * 0.9; width: parent.width; height: sr.height; color: "white" } } }
-    HoverHandler { enabled: !sr.managed; cursorShape: Qt.PointingHandCursor }
+    HoverHandler { id: rowHover; enabled: !sr.managed && !sr.blocked; cursorShape: Qt.PointingHandCursor }
     TapHandler { enabled: !sr.managed && !sr.blocked; longPressThreshold: 0.42; exclusiveSignals: sr.doubles ? TapHandler.SingleTap | TapHandler.DoubleTap : TapHandler.NotExclusive
         onTapped: if (!sr.doubles) sr.clicked()
         onSingleTapped: if (sr.doubles) sr.clicked()

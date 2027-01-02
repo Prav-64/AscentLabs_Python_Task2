@@ -53,25 +53,33 @@ def compile_eq_fir(eq_gains: tuple[float, ...], np):
         if abs(gain) < 0.1:
             continue
         if band == 0:
-            mag *= _biquad_mag(w, "low", freqs[band] * 7 // 2, gain, np)
+            mag *= _biquad_mag(w, "low", min(110, max(65, int(freqs[band] * 2.8))), gain, np)
         elif band == last:
             mag *= _biquad_mag(w, "high", freqs[band] // 2, gain, np)
         else:
-            mag *= _biquad_mag(w, "peak", freqs[band], gain, np, octaves)
-    # Cap stacked adjacent band boosts so playback stays clean without clipping.
+            bw = octaves * (0.72 if band == 1 else 0.85)
+            mag *= _biquad_mag(w, "peak", freqs[band], gain, np, bw)
+    # Soft-cap only stacked overlap above max_boost so boosted bands deliver their real gain
+    # without applying a global static preamp cut to vocals and mids.
     if max_boost > 0.0:
-        cap = max_boost + 1.0
+        cap = max_boost + 0.35
+        knee = max(0.5, max_boost * 0.90)
         db = 20.0 * np.log10(np.maximum(mag, 1e-6))
-        over = db > cap * 0.75
+        over = db > knee
         if np.any(over):
-            head = cap - cap * 0.75
-            db[over] = cap * 0.75 + head * np.tanh((db[over] - cap * 0.75) / max(head, 1e-3))
+            head = max(0.15, cap - knee)
+            db[over] = knee + head * np.tanh((db[over] - knee) / head)
             mag = 10.0 ** (db / 20.0)
-    preamp = 10.0 ** ((-min(4.0, 0.35 * max_boost)) / 20.0)
-    mag *= preamp
-    impulse = np.fft.fftshift(np.fft.irfft(mag, n=_EQ_FFT))
-    center = _EQ_FFT // 2
-    taps = impulse[center - _EQ_HALF:center + _EQ_HALF + 1] * np.hanning(_EQ_TAPS)
+    # Minimum-phase conversion via real cepstrum avoids pre-ringing on bass kicks.
+    log_mag = np.log(np.maximum(mag, 1e-6))
+    cep = np.fft.irfft(log_mag, n=_EQ_FFT)
+    win = np.zeros(_EQ_FFT, dtype=np.float64)
+    win[0] = 1.0
+    win[1:_EQ_FFT // 2] = 2.0
+    win[_EQ_FFT // 2] = 1.0
+    h = np.fft.irfft(np.exp(np.fft.rfft(cep * win, n=_EQ_FFT)), n=_EQ_FFT)
+    taps = h[:_EQ_TAPS].copy()
+    taps[-128:] *= np.linspace(1.0, 0.0, 128)
     kernel = np.zeros(_EQ_FFT, dtype=np.float32)
     kernel[:_EQ_TAPS] = taps.astype(np.float32)
     return np.fft.rfft(kernel).astype(np.complex64)[:, None], True
