@@ -10,7 +10,6 @@ log = logging.getLogger(__name__)
 
 
 class PcmFile:
-    in_ram = True
     RAM_MAX = 64 << 20
 
     def __init__(self):

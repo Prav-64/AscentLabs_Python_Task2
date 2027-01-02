@@ -5,7 +5,6 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from pulse import vault
-from pulse.buffers import PcmFile
 from pulse.config import AGE_ERROR, AUDIO_FORMAT, CACHE_LEVELS, COOKIES_BROWSER, YTDLP_CACHE
 from pulse.library import Track
 from pulse.limits import is_valid_limit
@@ -182,7 +181,6 @@ class StreamingCacheMixin:
                         self._cancel_feed(key)
         elif name == "cache_disk":
             self.prefs[name] = self.cache.disk = bool(value)
-            PcmFile.in_ram = not self.cache.disk
             if self.cache.disk:
                 threading.Thread(target=self.cache.flush_to_disk, daemon=True).start()
         elif is_valid_limit(name, value):

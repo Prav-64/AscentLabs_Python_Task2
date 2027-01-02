@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal, Slot
 
-from pulse.audio import Decoder, PcmFile
+from pulse.audio import Decoder
 from pulse.cache import Cache
 from pulse.clients import ClientPool
 from pulse.config import PREF_DEFAULTS, DEFAULT_VOLUME, APP_UA, CACHE_DIR, CACHE_LEVELS, EXPLICIT_CACHE_PATH, PREFS_PATH
@@ -76,7 +76,6 @@ class EngineBase:
         self.cache.disk = bool(self.pref("cache_disk"))
         self.cache.ram_limit = int(self.pref("cache_ram_mb")) << 20
         self.cache.disk_limit = int(self.pref("cache_disk_mb")) << 20
-        PcmFile.in_ram = not self.cache.disk
         self.cache.trim_audio()
         self.prefs["list_name"] = open_name(self.prefs.get("list_name"))
         self.playlist: list[Track] = load_tracks(self.prefs["list_name"])

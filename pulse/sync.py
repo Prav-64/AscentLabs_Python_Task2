@@ -3,6 +3,7 @@
 The first one opened plays the sound. The others mirror it and send their controls to it.
 If it closes, one of the others carries on from the same spot.
 """
+import hmac
 import logging
 import json
 import os
@@ -14,7 +15,7 @@ import time
 import zlib
 from dataclasses import asdict
 
-from pulse.audio import PcmFile, Stretch
+from pulse.audio import Stretch
 from pulse.config import APP_DIR, CACHE_DIR
 from pulse.library import Track
 from pulse.util import ERRORS, track_hash
@@ -33,10 +34,11 @@ OWN_PREFS = ("last", "pos", "volume", "cache_level", "auto_next", "auto_queue")
 def _token() -> str:
     os.makedirs(CACHE_DIR, exist_ok=True)
     try:
-        with open(TOKEN_PATH, "x", encoding="utf-8") as f:
+        fd = os.open(TOKEN_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(secrets.token_hex(16))
     except FileExistsError:
-        log.debug("ignored", exc_info=True)
+        pass
     with open(TOKEN_PATH, encoding="utf-8") as f:
         return f.read().strip()
 
@@ -208,22 +210,33 @@ class Sync:
 
     def _serve(self, peer, message):
         if not peer.ready:
-            peer.ready = message.get("hello") == self.token
+            hello = message.get("hello")
+            peer.ready = isinstance(hello, str) and bool(self.token) and hmac.compare_digest(hello, self.token)
             if not peer.ready:
                 self.peers.remove(peer)
                 peer.close()
         elif message.get("cmd") in COMMANDS:
-            getattr(self.e, message["cmd"])(*message["args"], **message["kwargs"])
+            args, kwargs = message.get("args"), message.get("kwargs")
+            if isinstance(args, list) and isinstance(kwargs, dict):
+                getattr(self.e, message["cmd"])(*args, **kwargs)
         elif "prefs" in message:
             self._take_prefs(message["prefs"])
 
     def _take_prefs(self, changed: dict):
+        from pulse.config import PREF_DEFAULTS
+        from pulse.util import clean_prefs
+        if not isinstance(changed, dict):
+            return
+        filtered = {k: v for k, v in changed.items() if k not in OWN_PREFS}
+        cleaned = clean_prefs(filtered, PREF_DEFAULTS)
+        if not cleaned:
+            return
         e = self.e
-        e.prefs.update(changed)
-        if "eq" in changed:
-            self._use_eq(changed["eq"])
+        e.prefs.update(cleaned)
+        if "eq" in cleaned:
+            self._use_eq(cleaned["eq"])
             e.player.reload_dsp()
-        if "vol_guard" in changed:
+        if "vol_guard" in cleaned:
             e.set_volume(e.volume)
         e.pref_ver += 1
         e.save_prefs()
@@ -289,7 +302,6 @@ class Sync:
             e.prefs.update(data["prefs"])
             self.seen_prefs = dict(e.prefs)
             e.cache.disk = bool(e.pref("cache_disk"))
-            PcmFile.in_ram = not e.cache.disk
             e.pref_ver += 1
         self.last = dict(data, at=time.monotonic())
 
